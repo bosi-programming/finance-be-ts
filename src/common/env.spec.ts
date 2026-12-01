@@ -11,12 +11,20 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ DATABASE_URL: '' })).toThrow('DATABASE_URL');
   });
 
+  it('throws when DATABASE_URL is only whitespace', () => {
+    expect(() => validateEnv({ DATABASE_URL: '   ' })).toThrow('DATABASE_URL');
+  });
+
   it('returns DATABASE_URL when set', () => {
     expect(validateEnv({ DATABASE_URL: url }).DATABASE_URL).toBe(url);
   });
 
   it('PORT defaults to 3000', () => {
     expect(validateEnv({ DATABASE_URL: url }).PORT).toBe(3000);
+  });
+
+  it("PORT '' defaults to 3000", () => {
+    expect(validateEnv({ DATABASE_URL: url, PORT: '' }).PORT).toBe(3000);
   });
 
   it('PORT is parsed from a string', () => {
@@ -34,5 +42,16 @@ describe('validateEnv', () => {
       'PORT',
     );
     expect(() => validateEnv({ DATABASE_URL: url, PORT: '0' })).toThrow('PORT');
+  });
+
+  it('accepts PORT at the bounds 1 and 65535', () => {
+    expect(validateEnv({ DATABASE_URL: url, PORT: '1' }).PORT).toBe(1);
+    expect(validateEnv({ DATABASE_URL: url, PORT: '65535' }).PORT).toBe(65535);
+  });
+
+  it('throws on PORT 65536', () => {
+    expect(() => validateEnv({ DATABASE_URL: url, PORT: '65536' })).toThrow(
+      'PORT',
+    );
   });
 });

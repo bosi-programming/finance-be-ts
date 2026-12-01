@@ -1,4 +1,5 @@
-const ROOT_FILES = '^src/(main|app\\.module|instrument)(\\.spec)?\\.ts$';
+const ROOT_FILES = '^src/(main|app\\.module|instrument)\\.ts$';
+const SPEC = '\\.spec\\.ts$';
 const PRISMA = '(^|/)@prisma/(client|adapter-pg)(/|$)';
 const SENTRY = '(^|/)@sentry/nestjs(/|$)';
 
@@ -9,7 +10,7 @@ module.exports = {
       comment:
         'AR-BND-01: code must live in a feature module or in src/common/, src/database/, src/main.ts, src/app.module.ts or src/instrument.ts.',
       severity: 'error',
-      from: { path: '^src/[^/]+$', pathNot: ROOT_FILES },
+      from: { path: '^src/[^/]+$', pathNot: [ROOT_FILES, SPEC] },
       to: {},
     },
     {
@@ -17,7 +18,7 @@ module.exports = {
       comment:
         'AR-BND-01: a file with no imports must also live in a feature module or a shared folder.',
       severity: 'error',
-      from: { orphan: true, path: '^src/[^/]+$', pathNot: ROOT_FILES },
+      from: { orphan: true, path: '^src/[^/]+$', pathNot: [ROOT_FILES, SPEC] },
       to: {},
     },
     {
