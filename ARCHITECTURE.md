@@ -28,10 +28,10 @@ One Nest app. Each feature is a module in `src/<feature>/`, such as `budgets`, `
 | `src/<feature>/<feature>.module.ts` | — | Wiring: providers, controllers, `exports` | anything in its module, other modules |
 | `src/budgets/allocation/` | Model | The budget calculation, as pure functions | nothing outside itself |
 | `src/common/` | — | Guards, the `@Public()` decorator, exception filter, interceptors, `DomainError` | `@sentry/nestjs` |
-| `src/database/` | — | Prisma client provider and migrations | `@prisma/client` |
+| `src/database/` | — | Prisma client provider and migrations | `@prisma/client`, `@prisma/adapter-pg` |
 | `src/main.ts`, `src/app.module.ts`, `src/instrument.ts` | — | Bootstrap, root module, Sentry start | all |
 
-Libraries: `@nestjs/core`, `@nestjs/common`, `@nestjs/config`, `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `@rekog/mcp-nest` (pending a check, see Open questions), `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
+Libraries: `@nestjs/core` 11 (Nest 12 ships only as ESM, which Jest and `ts-jest` do not run as set up here), `@nestjs/common`, `@nestjs/config`, `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `@rekog/mcp-nest` (pending a check, see Open questions), `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
 
 ```mermaid
 graph LR
@@ -90,7 +90,7 @@ graph LR
 - **Applies to:** `src/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** dependency-cruiser rule that flags files outside these paths (`.dependency-cruiser.js`, planned); review.
+- **Enforced by:** dependency-cruiser rule that flags files outside these paths (`ar-bnd-01` and `ar-bnd-01-orphan` in `.dependency-cruiser.js`); review.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -112,7 +112,7 @@ graph LR
 - **Applies to:** `src/**/*.controller.ts`, `src/**/*.tools.ts`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js` (planned).
+- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -123,7 +123,7 @@ graph LR
 - **Applies to:** `src/**/*.service.ts`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** ESLint `no-restricted-imports` with `importNames`, in an override for `src/**/*.service.ts` in `eslint.config.mjs` (planned).
+- **Enforced by:** ESLint `no-restricted-imports` with `importNames`, in an override for `src/**/*.service.ts` in `eslint.config.mjs`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -134,7 +134,7 @@ graph LR
 - **Applies to:** `src/**/*.repository.ts`, `src/**/*.pg-repository.ts`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js` (planned).
+- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -145,7 +145,7 @@ graph LR
 - **Applies to:** `src/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** dependency-cruiser `no-circular`, `.dependency-cruiser.js` (planned); ESLint `no-restricted-syntax` on calls to `forwardRef`, `eslint.config.mjs` (planned).
+- **Enforced by:** dependency-cruiser `circular` rule `ar-dep-04`, `.dependency-cruiser.js`; ESLint `no-restricted-syntax` on calls to `forwardRef`, `eslint.config.mjs`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -156,7 +156,7 @@ graph LR
 - **Applies to:** `src/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js` (planned).
+- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js`. Prisma 7 needs the driver adapter `@prisma/adapter-pg`, so the rule covers it too, and `src/database/prisma.service.ts` builds the client with it.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -167,7 +167,7 @@ graph LR
 - **Applies to:** `src/budgets/allocation/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js` (planned).
+- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -178,7 +178,7 @@ graph LR
 - **Applies to:** `src/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js` (planned).
+- **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -189,7 +189,7 @@ graph LR
 - **Applies to:** `src/<feature>/**`
 - **Evidence:** no code yet.
 - **Exceptions:** Any module may import `src/budgets/allocation/`, `src/common/` and `src/database/`.
-- **Enforced by:** dependency-cruiser `forbidden` rule with path groups, `.dependency-cruiser.js` (planned); review for the `exports` list.
+- **Enforced by:** dependency-cruiser `forbidden` rule with path groups, `.dependency-cruiser.js`; review for the `exports` list.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -233,7 +233,7 @@ graph LR
 - **Applies to:** `src/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** ESLint `no-restricted-imports` with `importNames: ["Logger"]` for `@nestjs/common`, in an override for every file outside `src/common/` and `src/main.ts`, `eslint.config.mjs` (planned).
+- **Enforced by:** ESLint `no-restricted-imports` with `importNames: ["Logger"]` for `@nestjs/common`, in an override for every file outside `src/common/` and `src/main.ts`, `eslint.config.mjs`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -288,7 +288,7 @@ graph LR
 - **Applies to:** `src/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** review. ESLint `no-restricted-syntax` can flag `new` on names that end in `Service`, `Repository` or `Guard`, `eslint.config.mjs` (planned).
+- **Enforced by:** review. ESLint `no-restricted-syntax` can flag `new` on names that end in `Service`, `Repository` or `Guard`, `eslint.config.mjs`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -365,7 +365,7 @@ graph LR
 - **Applies to:** `src/**/*.ts`
 - **Evidence:** no code yet.
 - **Exceptions:** `*.spec.ts` and `test/**` for `max-lines-per-function` and `max-lines`.
-- **Enforced by:** ESLint, `eslint.config.mjs` (planned); `max-params` set through `@typescript-eslint/max-params` with `countVoidThis: false` and an override for constructors.
+- **Enforced by:** ESLint, `eslint.config.mjs`. `max-params` is a `no-restricted-syntax` selector on functions with more than 3 parameters that skips constructors, since `@typescript-eslint/max-params` has no option to exempt them.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -398,7 +398,7 @@ graph LR
 - **Applies to:** `src/**/*.spec.ts`, `test/**`
 - **Evidence:** no code yet.
 - **Exceptions:** None.
-- **Enforced by:** Jest `testRegex` in `package.json` and `test/jest-e2e.json` (planned); review.
+- **Enforced by:** Jest `testRegex` in `package.json` and `test/jest-e2e.json`; review.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -429,4 +429,4 @@ graph LR
 - Should `../Finance/src/domain/budgets/` become a shared git package, like `bosi-design-system`, so both sides import one calculation and AR-TST-03 goes away? Not now, per the owner on 2026-12-01. — the owner.
 - Does `@rekog/mcp-nest` support streamable HTTP in its current version? If not, AR-PAT-08 uses `@modelcontextprotocol/sdk` in a controller. — whoever creates the Nest project, from the package docs.
 - How does an MCP client send the session token from the email and password login of AR-PAT-07, now that there is no OAuth? — the owner.
-- Write and run the planned configs (`.dependency-cruiser.js`, `eslint.config.mjs`, Jest, `scripts/compare-fixtures`, `src/instrument.ts`) in the commit that creates the Nest project, and list each breach as an exception or as work. — the owner.
+- Write and run the planned configs (`.dependency-cruiser.js`, `eslint.config.mjs`, Jest, `scripts/compare-fixtures`, `src/instrument.ts`) in the commit that creates the Nest project, and list each breach as an exception or as work. — the owner. Partly answered on 2026-12-01 by BOS-229: `.dependency-cruiser.js`, `eslint.config.mjs` and the Jest configs exist and pass on the code BOS-229 writes, with no breach. `scripts/compare-fixtures` (BOS-231) and `src/instrument.ts` (BOS-230) stay planned.
