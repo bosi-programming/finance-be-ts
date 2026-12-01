@@ -15,7 +15,9 @@ describe('GET /health', () => {
     process.env.DATABASE_URL = database.url;
     await jest.isolateModulesAsync(async () => {
       const { AppModule } = await import('../src/app.module');
-      const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
       app = configureApp(moduleRef.createNestApplication());
       await app.init();
     });

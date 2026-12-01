@@ -25,11 +25,14 @@ describe('AppModule boot', () => {
   });
 
   it('boot fails when Postgres is unreachable', async () => {
-    process.env.DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:1/finance';
+    process.env.DATABASE_URL =
+      'postgresql://postgres:postgres@127.0.0.1:1/finance';
 
     const boot = jest.isolateModulesAsync(async () => {
       const { AppModule } = await import('../src/app.module');
-      const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
       app = configureApp(moduleRef.createNestApplication());
       await app.init();
     });

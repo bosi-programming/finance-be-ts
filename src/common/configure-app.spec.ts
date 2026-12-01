@@ -1,4 +1,8 @@
-import { BadRequestException, INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import { IsString } from 'class-validator';
 import { configureApp, createValidationPipe } from './configure-app';
 
@@ -13,9 +17,9 @@ describe('createValidationPipe', () => {
   it('rejects a property the DTO does not declare', async () => {
     const pipe = createValidationPipe();
 
-    await expect(pipe.transform({ name: 'a', extra: 1 }, metadata)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      pipe.transform({ name: 'a', extra: 1 }, metadata),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('accepts a body that matches the DTO', async () => {

@@ -24,11 +24,15 @@ describe('validateEnv', () => {
   });
 
   it('throws on a non-integer PORT', () => {
-    expect(() => validateEnv({ DATABASE_URL: url, PORT: 'abc' })).toThrow('PORT');
+    expect(() => validateEnv({ DATABASE_URL: url, PORT: 'abc' })).toThrow(
+      'PORT',
+    );
   });
 
   it('throws on an out-of-range PORT', () => {
-    expect(() => validateEnv({ DATABASE_URL: url, PORT: '70000' })).toThrow('PORT');
+    expect(() => validateEnv({ DATABASE_URL: url, PORT: '70000' })).toThrow(
+      'PORT',
+    );
     expect(() => validateEnv({ DATABASE_URL: url, PORT: '0' })).toThrow('PORT');
   });
 });

@@ -31,7 +31,7 @@ One Nest app. Each feature is a module in `src/<feature>/`, such as `budgets`, `
 | `src/database/` | — | Prisma client provider and migrations | `@prisma/client`, `@prisma/adapter-pg` |
 | `src/main.ts`, `src/app.module.ts`, `src/instrument.ts` | — | Bootstrap, root module, Sentry start | all |
 
-Libraries: `@nestjs/core` 11 (Nest 12 ships only as ESM, which Jest and `ts-jest` do not run as set up here), `@nestjs/common`, `@nestjs/config`, `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `@rekog/mcp-nest` (pending a check, see Open questions), `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
+Libraries: `@nestjs/core` 11 (Nest 12 ships only as ESM, which Jest and `ts-jest` do not run as set up here), `@nestjs/common`, `@nestjs/config` 4 (12 is ESM only, for the same reason), `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `@rekog/mcp-nest` (pending a check, see Open questions), `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
 
 ```mermaid
 graph LR
