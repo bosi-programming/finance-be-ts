@@ -54,4 +54,41 @@ describe('validateEnv', () => {
       'PORT',
     );
   });
+
+  it('SENTRY_DSN is undefined when unset', () => {
+    expect(validateEnv({ DATABASE_URL: url }).SENTRY_DSN).toBeUndefined();
+  });
+
+  it('SENTRY_DSN is returned when set', () => {
+    const dsn = 'https://k@o1.ingest.sentry.io/1';
+
+    expect(validateEnv({ DATABASE_URL: url, SENTRY_DSN: dsn }).SENTRY_DSN).toBe(
+      dsn,
+    );
+  });
+
+  it('SENTRY_ENVIRONMENT is returned when set', () => {
+    expect(
+      validateEnv({ DATABASE_URL: url, SENTRY_ENVIRONMENT: 'production' })
+        .SENTRY_ENVIRONMENT,
+    ).toBe('production');
+  });
+
+  it('SENTRY_ENVIRONMENT is undefined when unset', () => {
+    expect(
+      validateEnv({ DATABASE_URL: url }).SENTRY_ENVIRONMENT,
+    ).toBeUndefined();
+  });
+
+  it('throws on a non-string SENTRY_DSN', () => {
+    expect(() => validateEnv({ DATABASE_URL: url, SENTRY_DSN: 123 })).toThrow(
+      'SENTRY_DSN',
+    );
+  });
+
+  it('throws on a non-string SENTRY_ENVIRONMENT', () => {
+    expect(() =>
+      validateEnv({ DATABASE_URL: url, SENTRY_ENVIRONMENT: 1 }),
+    ).toThrow('SENTRY_ENVIRONMENT');
+  });
 });
