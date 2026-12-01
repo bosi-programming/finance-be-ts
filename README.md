@@ -14,8 +14,10 @@ TypeScript and Nest.js back-end for the finance front-end at `../Finance`. Read 
 |---|---|---|---|
 | `DATABASE_URL` | yes | none | Postgres connection string. The app does not start without it, or when Postgres does not answer. |
 | `PORT` | no | `3000` | HTTP port, an integer from 1 to 65535. |
+| `SENTRY_DSN` | no | none | Sentry DSN for errors and logs. Sentry stays off when it is unset or blank. |
+| `SENTRY_ENVIRONMENT` | no | Sentry's default | Environment name on each Sentry event, such as `production`. |
 
-Copy `.env.example` to `.env` for the app. The Prisma CLI does not read `.env`, so export `DATABASE_URL` in the shell before you run a `prisma` command.
+Copy `.env.example` to `.env` for the app. The Prisma CLI does not read `.env`, so export `DATABASE_URL` in the shell before you run a `prisma` command. Sentry starts before the app reads `.env`, so export `SENTRY_DSN` and `SENTRY_ENVIRONMENT` in the shell to send events from your machine.
 
 ## Run locally
 

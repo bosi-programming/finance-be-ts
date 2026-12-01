@@ -76,7 +76,7 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^src/',
-        pathNot: ['^src/(instrument|main)\\.ts$', '^src/common/'],
+        pathNot: ['^src/(instrument|main)(\\.spec)?\\.ts$', '^src/common/'],
       },
       to: { path: SENTRY },
     },

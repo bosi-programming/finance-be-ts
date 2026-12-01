@@ -250,12 +250,12 @@ graph LR
 
 ### AR-ERR-04 — DSN from the environment
 
-- **Rule:** The Sentry DSN must come from the `SENTRY_DSN` environment variable, read through `@nestjs/config`, and Sentry must not start when the variable is empty, as in tests.
+- **Rule:** The Sentry DSN must come from the `SENTRY_DSN` environment variable, read from `process.env` in `src/instrument.ts`, since it runs before `@nestjs/config` loads `.env`; `validateEnv` also lists it. Sentry must not start when the variable is empty or blank, as in tests.
 - **Why:** No secret in code, and tests send nothing to Sentry.
 - **Applies to:** `src/instrument.ts`, `src/**/*.ts`
-- **Evidence:** no code yet.
+- **Evidence:** `initSentry` in `src/instrument.ts`.
 - **Exceptions:** None.
-- **Enforced by:** review.
+- **Enforced by:** review; unit test in `src/instrument.spec.ts`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 

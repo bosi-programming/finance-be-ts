@@ -1,6 +1,8 @@
 export interface Env {
   DATABASE_URL: string;
   PORT: number;
+  SENTRY_DSN?: string;
+  SENTRY_ENVIRONMENT?: string;
 }
 
 const DEFAULT_PORT = 3000;
@@ -25,9 +27,24 @@ function readPort(value: unknown): number {
   return port;
 }
 
+function readOptionalString(key: string, value: unknown): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw new Error(`${key} must be a string`);
+  }
+  return value;
+}
+
 export function validateEnv(config: Record<string, unknown>): Env {
   return {
     DATABASE_URL: readDatabaseUrl(config.DATABASE_URL),
     PORT: readPort(config.PORT),
+    SENTRY_DSN: readOptionalString('SENTRY_DSN', config.SENTRY_DSN),
+    SENTRY_ENVIRONMENT: readOptionalString(
+      'SENTRY_ENVIRONMENT',
+      config.SENTRY_ENVIRONMENT,
+    ),
   };
 }
