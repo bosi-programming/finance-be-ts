@@ -371,10 +371,10 @@ graph LR
 
 ### AR-PAT-11 — Validated DTOs
 
-- **Rule:** Every request DTO in `dto/` must be a class with `class-validator` decorators, validated by a global `ValidationPipe` with `whitelist` and `forbidNonWhitelisted` set in `src/main.ts`.
+- **Rule:** Every request DTO in `dto/` must be a class with `class-validator` decorators, validated by a global `ValidationPipe` with `whitelist` and `forbidNonWhitelisted`, set by `configureApp` in `src/common/configure-app.ts`, which `src/main.ts` and the e2e tests call.
 - **Why:** Nest's default way to reject bad input before it reaches a service.
-- **Applies to:** `src/**/dto/**`, `src/main.ts`
-- **Evidence:** no code yet.
+- **Applies to:** `src/**/dto/**`, `src/common/configure-app.ts`, `src/main.ts`
+- **Evidence:** `src/common/configure-app.ts` builds the pipe; `src/common/configure-app.spec.ts` checks it rejects an undeclared property.
 - **Exceptions:** None.
 - **Enforced by:** review.
 - **Status:** Active

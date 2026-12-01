@@ -36,11 +36,12 @@ curl http://localhost:3000/health
 | Command | What it checks |
 |---|---|
 | `pnpm lint` | ESLint, with the `ARCHITECTURE.md` rules AR-PAT-10, AR-DEP-02, AR-ERR-02, AR-DEP-04 and AR-PAT-03 |
+| `pnpm typecheck` | TypeScript on `src/` and `test/`, no emit |
 | `pnpm depcruise` | dependency-cruiser, with AR-BND-01, AR-DEP-01, AR-DEP-03 to AR-DEP-07 and AR-API-01 |
 | `pnpm test` | Unit tests, `src/**/*.spec.ts` |
 | `pnpm test:e2e` | E2E tests, `test/**/*.e2e-spec.ts`, on a Postgres container from `testcontainers` |
 
-`pnpm lint:fix` fixes what ESLint can. CI runs all four checks on every push to `main`.
+`pnpm lint:fix` fixes what ESLint can. CI runs all five checks on every push to `main`.
 
 With Podman, point `testcontainers` at the Podman socket before `pnpm test:e2e`:
 
