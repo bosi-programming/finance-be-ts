@@ -80,6 +80,7 @@ describe('AppStateService', () => {
 
     await expect(service.save(userId, duplicated)).rejects.toMatchObject({
       kind: 'bad-request',
+      message: 'Budget id 1 is used more than once',
     });
     expect(repository.saves).toEqual([]);
   });

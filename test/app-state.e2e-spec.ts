@@ -73,6 +73,14 @@ const oversizedState: StateBody = {
   })),
 };
 
+function nestedBudgets(depth: number): unknown {
+  let budgets: unknown = [rent];
+  for (let level = 0; level < depth; level += 1) {
+    budgets = [budgets];
+  }
+  return budgets;
+}
+
 function isIsoString(value: string): boolean {
   return new Date(value).toISOString() === value;
 }
@@ -89,6 +97,14 @@ describe('app state routes', () => {
 
   function getState(token: string) {
     return http().get('/app-state').set('Authorization', `Bearer ${token}`);
+  }
+
+  function putRaw(token: string, raw: string) {
+    return http()
+      .put('/app-state')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'application/json')
+      .send(raw);
   }
 
   function putState(token: string, body: unknown) {
@@ -249,6 +265,35 @@ describe('app state routes', () => {
       ],
       ['empty budget id', { ...firstState, budgets: [{ ...rent, id: '' }] }],
       [
+        'empty budget name',
+        { ...firstState, budgets: [{ ...rent, name: '' }] },
+      ],
+      [
+        'empty budget category',
+        { ...firstState, budgets: [{ ...rent, category: '' }] },
+      ],
+      [
+        'budget id with a null character',
+        { ...firstState, budgets: [{ ...rent, id: 'a\u0000b' }] },
+      ],
+      [
+        'budget name with a null character',
+        { ...firstState, budgets: [{ ...rent, name: 'a\u0000b' }] },
+      ],
+      [
+        'budget category with a null character',
+        { ...firstState, budgets: [{ ...rent, category: 'a\u0000b' }] },
+      ],
+      ['salary as a string', { ...firstState, salary: '5000' }],
+      ['budgets null', { ...firstState, budgets: null }],
+      ['budgets as an object', { ...firstState, budgets: {} }],
+      ['budget that is an array', { ...firstState, budgets: [[rent]] }],
+      ['budget that is an empty array', { ...firstState, budgets: [[]] }],
+      [
+        'budgets nested 1000 arrays deep',
+        { ...firstState, budgets: nestedBudgets(1000) },
+      ],
+      [
         'budget type other than fixed or percentage',
         { ...firstState, budgets: [{ ...rent, type: 'monthly' }] },
       ],
@@ -275,6 +320,28 @@ describe('app state routes', () => {
 
       expect(res.status).toBe(200);
     });
+
+    it('zero salary and zero budget value answer 200', async () => {
+      const token = await logInNewUser();
+
+      const res = await putState(token, {
+        ...firstState,
+        salary: 0,
+        budgets: [{ ...rent, value: 0 }],
+      });
+
+      expect(res.status).toBe(200);
+    });
+  });
+
+  it('PUT with budgets nested 49000 arrays deep answers 400', async () => {
+    const token = await logInNewUser();
+    const depth = 49000;
+    const raw = `{"version":"v0","salary":1,"budgets":${'['.repeat(depth)}${']'.repeat(depth)}}`;
+
+    const res = await putRaw(token, raw);
+
+    expect(res.status).toBe(400);
   });
 
   it('PUT over 100 kB answers 413 and GET still returns the earlier state', async () => {

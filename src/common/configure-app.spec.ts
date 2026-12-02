@@ -3,7 +3,8 @@ import {
   INestApplication,
   ValidationPipe,
 } from '@nestjs/common';
-import { IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsString, ValidateNested } from 'class-validator';
 import { configureApp, createValidationPipe } from './configure-app';
 
 class SpecDto {
@@ -11,7 +12,19 @@ class SpecDto {
   name!: string;
 }
 
+class NestedSpecDto {
+  @ValidateNested({ each: true })
+  @Type(() => SpecDto)
+  items!: SpecDto[];
+}
+
 const metadata = { type: 'body' as const, metatype: SpecDto };
+const nestedMetadata = { type: 'body' as const, metatype: NestedSpecDto };
+
+function deeplyNested(depth: number): object {
+  const raw = `{"items":${'['.repeat(depth)}${']'.repeat(depth)}}`;
+  return JSON.parse(raw) as object;
+}
 
 describe('createValidationPipe', () => {
   it('rejects a property the DTO does not declare', async () => {
@@ -21,6 +34,17 @@ describe('createValidationPipe', () => {
       pipe.transform({ name: 'a', extra: 1 }, metadata),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it.each([1000, 49000])(
+    'rejects a body nested %i arrays deep with a bad request',
+    async (depth) => {
+      const pipe = createValidationPipe();
+
+      await expect(
+        pipe.transform(deeplyNested(depth), nestedMetadata),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
 
   it('accepts a body that matches the DTO', async () => {
     const pipe = createValidationPipe();
