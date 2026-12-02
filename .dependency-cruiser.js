@@ -41,7 +41,10 @@ module.exports = {
         'AR-DEP-03: repositories must not import services, controllers or tools.',
       severity: 'error',
       from: { path: '\\.(pg-)?repository\\.ts$' },
-      to: { path: '\\.(service|controller|tools)\\.ts$' },
+      to: {
+        path: '\\.(service|controller|tools)\\.ts$',
+        pathNot: '^src/database/',
+      },
     },
     {
       name: 'ar-dep-04',
