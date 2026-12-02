@@ -29,10 +29,11 @@ One Nest app. Each feature is a module in `src/<feature>/`, such as `budgets`, `
 | `src/budgets/allocation/` | Model | The budget calculation, as pure functions | nothing outside itself |
 | `src/common/` | — | Guards, the `@Public()` decorator, exception filter, interceptors, `DomainError` | `@sentry/nestjs` |
 | `src/database/` | — | Prisma client provider and migrations | `@prisma/client`, `@prisma/adapter-pg` |
+| `src/mcp/` | — | The MCP server: the `StreamableHttpTransport` and `McpStrategy` in `mcp.server.ts`, and `McpHttpController`, which mounts `POST /mcp` | `@rekog/mcp-nest`, `src/common/` |
 | `src/email/` | Model | `EmailSender`, the abstract class other modules inject to send email, in `email.service.ts`; its SMTP version in `email.smtp-service.ts` | `src/common/`, `nodemailer` |
 | `src/main.ts`, `src/app.module.ts`, `src/instrument.ts` | — | Bootstrap, root module, Sentry start | all |
 
-Libraries: `@nestjs/core` 11 (Nest 12 ships only as ESM, which Jest and `ts-jest` do not run as set up here), `@nestjs/common`, `@nestjs/config` 4 (12 is ESM only, for the same reason), `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `nodemailer`, `@rekog/mcp-nest` (pending a check, see Open questions), `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
+Libraries: `@nestjs/core` 11 (Nest 12 ships only as ESM, which Jest and `ts-jest` do not run as set up here), `@nestjs/common`, `@nestjs/config` 4 (12 is ESM only, for the same reason), `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `nodemailer`, `@rekog/mcp-nest` 2.2.0 (pinned, since 2.0.0 to 2.2.0 shipped in four months) with its peer deps `@nestjs/microservices`, `zod` 4, `@modelcontextprotocol/server`, `@modelcontextprotocol/core` and `@modelcontextprotocol/node`, `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
 
 ```mermaid
 graph LR
@@ -79,6 +80,7 @@ graph LR
 | AR-PAT-09 | The back-end must act as the OAuth 2.1 server for MCP clients | review, integration test | Retired |
 | AR-PAT-10 | Functions and files must stay within the Clean Code limits | ESLint | Active |
 | AR-PAT-11 | Every request DTO must be validated by the global `ValidationPipe` | review | Active |
+| AR-PAT-12 | The MCP route must mount through `McpHttpControllerFor` so the global `AuthGuard` runs | e2e test, review | Active |
 | AR-NAM-01 | Each file must be named `<feature>.<kind>.ts`, with DTOs in `dto/` | review | Active |
 | AR-TST-01 | Unit tests must sit beside the file as `*.spec.ts`; e2e tests in `test/` | Jest config, review | Active |
 | AR-TST-02 | Each layer must test itself with the fakes listed for it | review | Active |
@@ -221,7 +223,7 @@ graph LR
 - **Rule:** Services must throw error classes that extend `DomainError` from `src/common/`, declared in `<feature>.errors.ts`; a global exception filter in `src/common/` maps them to HTTP status codes, and `*.tools.ts` maps them to MCP tool errors.
 - **Why:** Each entry point translates errors its own way, and the service stays free of transport details.
 - **Applies to:** `src/**/*.service.ts`, `src/**/*.errors.ts`, `src/common/**`, `src/**/*.tools.ts`
-- **Evidence:** `src/auth/auth.errors.ts` extends `DomainError` from `src/common/domain-error.ts`; `src/app-state/app-state.errors.ts` does the same; `AllExceptionsFilter` maps its kind to 400, 401, 403, 404 or 409.
+- **Evidence:** `src/auth/auth.errors.ts` extends `DomainError` from `src/common/domain-error.ts`; `src/app-state/app-state.errors.ts` does the same; `AllExceptionsFilter` maps its kind to 400, 401, 403, 404 or 409; `runTool` in `src/common/tool-result.ts` turns it into a tool result with `isError: true` for every `*.tools.ts`.
 - **Exceptions:** None.
 - **Enforced by:** review. AR-DEP-02 blocks the HTTP exceptions in services.
 - **Status:** Active
@@ -341,8 +343,8 @@ graph LR
 
 - **Rule:** The MCP server must run over streamable HTTP, mounted in the same Nest app as the REST API.
 - **Why:** One process, one login, and the MCP works from outside the owner's machine.
-- **Applies to:** `src/**/*.tools.ts`, `src/app.module.ts`
-- **Evidence:** no code yet.
+- **Applies to:** `src/**/*.tools.ts`, `src/mcp/**`, `src/app.module.ts`, `src/main.ts`
+- **Evidence:** `src/mcp/mcp.server.ts` declares one stateless `StreamableHttpTransport` and the `McpStrategy`; `startMcpServer` connects it as a microservice before `listen` in `src/main.ts`. `McpHttpController` in `src/mcp/mcp.controller.ts` serves `POST /mcp`. Tools sit in `src/app-state/app-state.tools.ts` and `src/allocations/allocations.tools.ts`.
 - **Exceptions:** None.
 - **Enforced by:** review.
 - **Status:** Active
@@ -380,6 +382,17 @@ graph LR
 - **Enforced by:** review.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
+
+### AR-PAT-12 — MCP route behind the auth guard
+
+- **Rule:** The MCP HTTP route must be a Nest controller that extends `McpHttpControllerFor(mcpTransport)`, so the global `AuthGuard` runs before any tool; the transport must not mount its own route.
+- **Why:** The transport's own route sits outside the Nest pipeline, so no guard runs and every tool would answer with no login (BOS-238 spike: no token, `200`). Behind the controller, no token and a bad token answer `401`.
+- **Applies to:** `src/mcp/**`, `src/main.ts`
+- **Evidence:** `McpHttpController` in `src/mcp/mcp.controller.ts`; reading `mcpTransport.httpHandlers` there turns off the self-mount.
+- **Exceptions:** None.
+- **Enforced by:** `test/mcp.e2e-spec.ts`, which calls `tools/call` with no token and with a bad token and expects `401`; review.
+- **Status:** Active
+- **Decided:** 2026-12-02, by the owner (BOS-238, BOS-239).
 
 ### AR-NAM-01 — Nest file names
 
@@ -428,6 +441,4 @@ graph LR
 ## Open questions
 
 - Should `../Finance/src/domain/budgets/` become a shared git package, like `bosi-design-system`, so both sides import one calculation and AR-TST-03 goes away? Not now, per the owner on 2026-12-01. — the owner.
-- Does `@rekog/mcp-nest` support streamable HTTP in its current version? If not, AR-PAT-08 uses `@modelcontextprotocol/sdk` in a controller. — whoever creates the Nest project, from the package docs.
-- How does an MCP client send the session token from the email and password login of AR-PAT-07, now that there is no OAuth? — the owner.
 - Write and run the planned configs (`.dependency-cruiser.js`, `eslint.config.mjs`, Jest, `scripts/compare-fixtures`, `src/instrument.ts`) in the commit that creates the Nest project, and list each breach as an exception or as work. — the owner. Partly answered on 2026-12-01 by BOS-229: `.dependency-cruiser.js`, `eslint.config.mjs` and the Jest configs exist and pass on the code BOS-229 writes, with no breach. `scripts/compare-fixtures` done by BOS-231; `src/instrument.ts` done by BOS-230.

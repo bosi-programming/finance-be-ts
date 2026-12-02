@@ -62,7 +62,7 @@ pnpm start:dev
 
 ## Allocation calculation
 
-`allocateBudgets(salary, budgets)` in `src/budgets/allocation/allocate-budgets.ts` splits a salary across fixed and percentage budgets. It is a copy of the front's `../Finance/src/domain/budgets/allocateBudgets.ts`, kept as pure functions that import nothing outside the folder (AR-PAT-05, AR-DEP-06). `POST /allocations` calls it (see Allocations); no MCP tool calls it yet.
+`allocateBudgets(salary, budgets)` in `src/budgets/allocation/allocate-budgets.ts` splits a salary across fixed and percentage budgets. It is a copy of the front's `../Finance/src/domain/budgets/allocateBudgets.ts`, kept as pure functions that import nothing outside the folder (AR-PAT-05, AR-DEP-06). `POST /allocations` and the `calculate_allocation` MCP tool call it (see Allocations and MCP server).
 
 - Fixed budgets take their value. Percentage budgets share what is left of the salary, rounded to cents.
 - When the percentages sum to 100%, the rounding leftover goes to the largest percentage budget (the first one on a tie) and `remaining` is 0.
@@ -83,7 +83,7 @@ To add a case or update one after the front changes:
 
 ## Allocations
 
-`src/allocations/` runs the allocation calculation for logged-in API clients, such as the MCP tools to come. It saves nothing. The front keeps its own calculation and does not call this route (AR-BND-02).
+`src/allocations/` runs the allocation calculation for logged-in API clients and the `calculate_allocation` MCP tool. It saves nothing. The front keeps its own calculation and does not call this route (AR-BND-02).
 
 | Route | Login | Body | Answer |
 |---|---|---|---|
@@ -92,7 +92,7 @@ To add a case or update one after the front changes:
 - The body takes the rules of `PUT /app-state` without `version`: `salary` a number at least 0, `budgets` an array, may be empty, of objects with non-empty `id`, `name` and `category` free of `\u0000`, `type` `fixed` or `percentage`, and `value` a number at least 0. Any other key, `version` included, answers `400`.
 - Percentages over 100% and fixed budgets above the salary answer `200`, with the message in `error` or `warning`, as the front shows them.
 - `AllocateDto` in `src/allocations/dto/` copies the rules of `BudgetDto` in `src/app-state/dto/`, since a module may not import another module's DTO (AR-API-01). Change both together.
-- `AllocationsService.allocate` returns `allocateBudgets(salary, budgets)` unchanged. `AllocationsModule` exports the service for the MCP tools.
+- `AllocationsService.allocate` returns `allocateBudgets(salary, budgets)` unchanged. `AllocationsService.allocateStored(userId)` does the same on the caller's stored `AppState`, loaded through the `AppStateService` that `AppStateModule` exports, and throws `AppStateNotFoundError` when there is none. `AllocationsModule` exports the service.
 - A `category` named after an `Object` member, such as `__proto__` or `constructor`, gives a wrong `categoryTotals` entry.
 
 To try it on a local run, after logging in:
@@ -189,6 +189,56 @@ curl localhost:3000/app-state -H 'Authorization: Bearer <token>'
 ```
 
 `src/app-state/app-state.service.spec.ts` tests the service with an in-memory repository. `test/app-state-repository.e2e-spec.ts` runs the repository against Postgres, and `test/app-state.e2e-spec.ts` runs both routes on the whole app (see Checks).
+
+## MCP server
+
+The app serves an MCP server at `POST /mcp`, in the same process and port as the REST API (AR-PAT-08). An LLM client uses it to read and change the logged-in person's salary and budgets. It is stateless streamable HTTP from `@rekog/mcp-nest`: each request stands alone, answers with JSON, and `GET` and `DELETE /mcp` answer `405`.
+
+The client sends the session token from `POST /auth/login` as `Authorization: Bearer <token>`, as the REST routes do. There is no OAuth. The global `AuthGuard` checks the token before any tool runs: no token, a bad one or an expired one answers `401`. The token lasts 30 days (see Accounts and login); log in again for a new one and update the client.
+
+To add it to a client, log in, then give the client the URL and the header. With Claude Code:
+
+```sh
+curl -X POST localhost:3000/auth/login -H 'Content-Type: application/json' -d '{"email":"a@x.test","password":"password1"}'
+claude mcp add --transport http finance http://localhost:3000/mcp --header 'Authorization: Bearer <token>'
+```
+
+A client that reads a JSON config takes the same two values:
+
+```json
+{
+  "mcpServers": {
+    "finance": {
+      "type": "http",
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+| Tool | Input | Returns, as JSON text |
+|---|---|---|
+| `get_app_state` | none | `{ state, updatedAt }`, as `GET /app-state` |
+| `set_salary` | `{ salary }` | `{ state, updatedAt }` after the change |
+| `create_budget` | `{ name, type, value, category }` | the new budget, with the `id` the server made |
+| `update_budget` | `{ id }` plus any of `name`, `type`, `value`, `category` | the changed budget |
+| `delete_budget` | `{ id }` | the removed budget |
+| `calculate_allocation` | none | what `POST /allocations` returns, for the stored salary and budgets |
+
+- Each tool works on the caller's own `AppState` only. A change loads the whole state, changes it and saves it whole, so the last write wins and the front sees it on its next sync (AR-DAT-02).
+- `set_salary` and `create_budget` start an empty `v0` state when the person has saved nothing yet. The other four answer `App state not found` then.
+- Input follows the `PUT /app-state` rules: non-empty strings with no `\u0000`, numbers at least 0, `type` `fixed` or `percentage`, no other key. `create_budget` takes no `id`; the server makes one with `randomUUID()`.
+- A tool error comes back as a result with `isError: true` and the message as text, and saves nothing: `Invalid parameters: ...` for bad input, `App state not found`, or `Budget <id> not found` for an unknown `id`. Any other error answers `Internal server error` and the app logs it.
+- `src/mcp/mcp.server.ts` holds the transport and the `McpStrategy`; `startMcpServer(app)` connects it before `listen`. `McpHttpController` in `src/mcp/` mounts the route through `McpHttpControllerFor`, so the global `AuthGuard` runs on it (AR-PAT-12). The tools live beside the services they call: `AppStateTools` in `src/app-state/app-state.tools.ts` and `AllocationsTools` in `src/allocations/allocations.tools.ts`. `runTool` in `src/common/tool-result.ts` turns a `DomainError` into a tool error.
+
+To try it on a local run, after logging in:
+
+```sh
+curl -X POST localhost:3000/mcp -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_app_state","arguments":{}}}'
+```
+
+`test/mcp.e2e-spec.ts` calls the tools on the whole app with two users and checks the `401` cases (see Checks).
 
 ## Checks
 
