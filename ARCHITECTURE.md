@@ -29,9 +29,10 @@ One Nest app. Each feature is a module in `src/<feature>/`, such as `budgets`, `
 | `src/budgets/allocation/` | Model | The budget calculation, as pure functions | nothing outside itself |
 | `src/common/` | — | Guards, the `@Public()` decorator, exception filter, interceptors, `DomainError` | `@sentry/nestjs` |
 | `src/database/` | — | Prisma client provider and migrations | `@prisma/client`, `@prisma/adapter-pg` |
+| `src/email/` | Model | `EmailSender`, the abstract class other modules inject to send email, in `email.service.ts`; its SMTP version in `email.smtp-service.ts` | `src/common/`, `nodemailer` |
 | `src/main.ts`, `src/app.module.ts`, `src/instrument.ts` | — | Bootstrap, root module, Sentry start | all |
 
-Libraries: `@nestjs/core` 11 (Nest 12 ships only as ESM, which Jest and `ts-jest` do not run as set up here), `@nestjs/common`, `@nestjs/config` 4 (12 is ESM only, for the same reason), `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `@rekog/mcp-nest` (pending a check, see Open questions), `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
+Libraries: `@nestjs/core` 11 (Nest 12 ships only as ESM, which Jest and `ts-jest` do not run as set up here), `@nestjs/common`, `@nestjs/config` 4 (12 is ESM only, for the same reason), `class-validator`, `class-transformer`, `prisma` and `@prisma/client`, `argon2`, `@sentry/nestjs`, `nodemailer`, `@rekog/mcp-nest` (pending a check, see Open questions), `jest`, `@nestjs/testing`, `testcontainers`, `eslint` with `typescript-eslint`, `dependency-cruiser`.
 
 ```mermaid
 graph LR
@@ -386,7 +387,7 @@ graph LR
 - **Why:** The Nest CLI names files this way, and the dependency-cruiser rules match on these suffixes.
 - **Applies to:** `src/<feature>/**`
 - **Evidence:** no code yet.
-- **Exceptions:** `src/budgets/allocation/`, which holds plain function files. A module with more than one table names each repository after its table: `<table>.repository.ts` and `<table>.pg-repository.ts`, as in `src/auth/`.
+- **Exceptions:** `src/budgets/allocation/`, which holds plain function files. A module with more than one table names each repository after its table: `<table>.repository.ts` and `<table>.pg-repository.ts`, as in `src/auth/`. `src/email/` keeps the abstract class `EmailSender` in `email.service.ts`, so other modules may import it under AR-API-01, and its SMTP version in `email.smtp-service.ts`, named like a `pg-repository`.
 - **Enforced by:** review.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.

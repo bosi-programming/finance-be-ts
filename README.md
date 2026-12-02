@@ -16,6 +16,12 @@ TypeScript and Nest.js back-end for the finance front-end at `../Finance`. Read 
 | `PORT` | no | `3000` | HTTP port, an integer from 1 to 65535. |
 | `SENTRY_DSN` | no | none | Sentry DSN for errors and logs. Sentry stays off when it is unset or blank. |
 | `SENTRY_ENVIRONMENT` | no | Sentry's default | Environment name on each Sentry event, such as `production`. |
+| `SMTP_HOST` | yes | none | SMTP server host for outgoing email. |
+| `SMTP_PORT` | yes | none | SMTP server port, an integer from 1 to 65535. |
+| `SMTP_SECURITY` | no | `tls` | `tls` for TLS from the start (port 465), `starttls` to require STARTTLS (port 587), `none` for plain SMTP, as with Mailpit. A blank value means `tls`. |
+| `SMTP_USERNAME` | no | none | SMTP login. Set it with `SMTP_PASSWORD` or leave both blank. |
+| `SMTP_PASSWORD` | no | none | SMTP password. Set it with `SMTP_USERNAME` or leave both blank. |
+| `SMTP_FROM` | yes | none | Sender of every email, such as `Finance <finance@localhost>`. |
 
 Copy `.env.example` to `.env` for the app. The Prisma CLI does not read `.env`, so export `DATABASE_URL` in the shell before you run a `prisma` command. Sentry starts before the app reads `.env`, so export `SENTRY_DSN` and `SENTRY_ENVIRONMENT` in the shell to send events from your machine.
 
@@ -24,6 +30,7 @@ Copy `.env.example` to `.env` for the app. The Prisma CLI does not read `.env`, 
 ```sh
 pnpm install
 podman run -d --name finance-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=finance -p 5432:5432 postgres:17-alpine
+podman run -d --name finance-mail -p 1025:1025 -p 8025:8025 axllent/mailpit
 cp .env.example .env
 export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/finance
 pnpm prisma:deploy
@@ -32,6 +39,8 @@ curl http://localhost:3000/health
 ```
 
 `GET /health` answers `200` with `{ "status": "ok" }`.
+
+Mailpit catches every email the app sends on port 1025, with no login and no TLS, which `.env.example` sets up. Read the emails at http://localhost:8025.
 
 ## Errors and logs
 
@@ -71,6 +80,16 @@ To add a case or update one after the front changes:
 
 `pnpm compare-fixtures` compares inputs only. A change to the front's rule shows up here only once you regenerate `expected`.
 
+## Email
+
+`src/email/` sends plain-text email over SMTP. `EmailModule` exports `EmailSender`, an abstract class with one method, `send(to, subject, text)`; it binds it to `SmtpEmailSender`, which uses `nodemailer` and the `SMTP_*` variables. No route sends email yet; sign-up will use it for confirmation links.
+
+- Every email goes from `SMTP_FROM`.
+- `send` rejects with the `nodemailer` error when the server does not answer or refuses the login. It does not retry or log; the caller decides.
+- `EmailModule` needs a global `ConfigModule` from the module that imports it, as `AppModule` sets up.
+
+`test/email.e2e-spec.ts` sends through a Mailpit container from `testcontainers` and reads the email back through Mailpit's API. The e2e Jest config sets default `SMTP_*` values in `test/support/smtp-env.ts`, so the other e2e tests start `AppModule` without a `.env`.
+
 ## Accounts data
 
 `src/auth/` holds the tables and repositories that sign-up, confirm, login and logout will use. No service or route uses them yet; `AuthModule` binds each repository to its Prisma version and exports nothing.
@@ -98,7 +117,7 @@ Deleting a user deletes its sessions and email tokens. Times are `timestamptz`.
 | `pnpm typecheck` | TypeScript on `src/` and `test/`, no emit |
 | `pnpm depcruise` | dependency-cruiser, with AR-BND-01, AR-DEP-01, AR-DEP-03 to AR-DEP-07 and AR-API-01 |
 | `pnpm test` | Unit tests, `src/**/*.spec.ts` and `scripts/**/*.spec.ts` |
-| `pnpm test:e2e` | E2E tests, `test/**/*.e2e-spec.ts`, on a Postgres container from `testcontainers` |
+| `pnpm test:e2e` | E2E tests, `test/**/*.e2e-spec.ts`, on Postgres and Mailpit containers from `testcontainers` |
 
 `pnpm lint:fix` fixes what ESLint can. CI runs all five checks on every push to `main`. The pre-commit hook runs `pnpm compare-fixtures` (see Allocation calculation).
 
