@@ -13,6 +13,7 @@ model User {
   confirmedAt  DateTime?    @map("confirmed_at") @db.Timestamptz(6)
   sessions     Session[]
   emailTokens  EmailToken[]
+  appState     AppState?
 
   @@map("users")
 }
@@ -33,4 +34,14 @@ model EmailToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("email_tokens")
+}
+
+model AppState {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  state     Json
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("app_states")
 }
