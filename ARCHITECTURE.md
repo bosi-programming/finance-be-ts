@@ -221,7 +221,7 @@ graph LR
 - **Rule:** Services must throw error classes that extend `DomainError` from `src/common/`, declared in `<feature>.errors.ts`; a global exception filter in `src/common/` maps them to HTTP status codes, and `*.tools.ts` maps them to MCP tool errors.
 - **Why:** Each entry point translates errors its own way, and the service stays free of transport details.
 - **Applies to:** `src/**/*.service.ts`, `src/**/*.errors.ts`, `src/common/**`, `src/**/*.tools.ts`
-- **Evidence:** no code yet.
+- **Evidence:** `src/auth/auth.errors.ts` extends `DomainError` from `src/common/domain-error.ts`; `AllExceptionsFilter` maps its kind to 400, 401, 403 or 409.
 - **Exceptions:** None.
 - **Enforced by:** review. AR-DEP-02 blocks the HTTP exceptions in services.
 - **Status:** Active
@@ -320,7 +320,7 @@ graph LR
 - **Rule:** A global auth Guard in `src/common/` must require login for every route and MCP tool, and routes without login must carry the `@Public()` decorator.
 - **Why:** The API and the MCP must run only for a logged-in user, so nobody reads another person's private data.
 - **Applies to:** `src/**/*.controller.ts`, `src/**/*.tools.ts`, `src/common/**`
-- **Evidence:** no code yet.
+- **Evidence:** `AuthGuard` in `src/common/auth.guard.ts`, registered as `APP_GUARD` in `AuthModule`; `/health`, sign-up, confirm and login carry `@Public()`. `test/auth.e2e-spec.ts` checks `401` with no token and with an expired one.
 - **Exceptions:** Routes marked `@Public()`, such as `/health` and login.
 - **Enforced by:** review; an e2e test that calls every route and tool with no token and expects a refusal, except the `@Public()` ones.
 - **Status:** Active
@@ -331,7 +331,7 @@ graph LR
 - **Rule:** The back-end must store passwords only as `argon2` hashes and keep sessions as tokens in Postgres.
 - **Why:** The back-end confirms identity itself, with email and password.
 - **Applies to:** `src/auth/**`
-- **Evidence:** no code yet.
+- **Evidence:** `AuthService` hashes passwords with `argon2` and stores the SHA-256 of session and confirm tokens in the `sessions` and `email_tokens` tables.
 - **Exceptions:** None.
 - **Enforced by:** review.
 - **Status:** Active

@@ -14,6 +14,7 @@ TypeScript and Nest.js back-end for the finance front-end at `../Finance`. Read 
 |---|---|---|---|
 | `DATABASE_URL` | yes | none | Postgres connection string. The app does not start without it, or when Postgres does not answer. |
 | `PORT` | no | `3000` | HTTP port, an integer from 1 to 65535. |
+| `PUBLIC_URL` | yes | none | Address people reach the app at, such as `http://localhost:3000`. Confirm links in emails start with it. Trailing slashes are dropped. |
 | `SENTRY_DSN` | no | none | Sentry DSN for errors and logs. Sentry stays off when it is unset or blank. |
 | `SENTRY_ENVIRONMENT` | no | Sentry's default | Environment name on each Sentry event, such as `production`. |
 | `SMTP_HOST` | yes | none | SMTP server host for outgoing email. |
@@ -38,7 +39,7 @@ pnpm start:dev
 curl http://localhost:3000/health
 ```
 
-`GET /health` answers `200` with `{ "status": "ok" }`.
+`GET /health` answers `200` with `{ "status": "ok" }`. It needs no login; every other route does (see Accounts and login).
 
 Mailpit catches every email the app sends on port 1025, with no login and no TLS, which `.env.example` sets up. Read the emails at http://localhost:8025.
 
@@ -48,7 +49,7 @@ The app sends errors and logs to Sentry when `SENTRY_DSN` is set. With it unset 
 
 - `src/instrument.ts` starts Sentry. `src/main.ts` imports it on its first line, before any Nest import.
 - `SentryLogger` in `src/common/` prints each Nest `Logger` call to the console, as before, and sends it to Sentry Logs at the same level (`verbose` goes as `trace`).
-- `AllExceptionsFilter` in `src/common/` catches every error a route throws and answers with Nest's default status and body. It sends errors that are not an `HttpException` to Sentry as issues, with their stack. It does not send any `HttpException`, 4xx or 5xx, as an issue; it logs it once instead, as `warn` below 500 and as `error` from 500.
+- `AllExceptionsFilter` in `src/common/` catches every error a route throws and answers with Nest's default status and body. It first turns a `DomainError` into the `HttpException` of its kind: `bad-request` 400, `unauthorized` 401, `forbidden` 403, `conflict` 409. It sends errors that are not an `HttpException` to Sentry as issues, with their stack. It does not send any `HttpException`, 4xx or 5xx, as an issue; it logs it once instead, as `warn` below 500 and as `error` from 500.
 - Nest logs other errors itself, once, under the `ExceptionsHandler` context.
 
 To try it from your machine, export the DSN in the shell and start the app:
@@ -82,7 +83,7 @@ To add a case or update one after the front changes:
 
 ## Email
 
-`src/email/` sends plain-text email over SMTP. `EmailModule` exports `EmailSender`, an abstract class with one method, `send(to, subject, text)`; it binds it to `SmtpEmailSender`, which uses `nodemailer` and the `SMTP_*` variables. No route sends email yet; sign-up will use it for confirmation links.
+`src/email/` sends plain-text email over SMTP. `EmailModule` exports `EmailSender`, an abstract class with one method, `send(to, subject, text)`; it binds it to `SmtpEmailSender`, which uses `nodemailer` and the `SMTP_*` variables. Sign-up uses it to send the confirm link.
 
 - Every email goes from `SMTP_FROM`.
 - `send` rejects with the `nodemailer` error when the server does not answer or refuses the login. It does not retry or log; the caller decides.
@@ -92,9 +93,39 @@ To add a case or update one after the front changes:
 
 `test/email.e2e-spec.ts` sends through a Mailpit container from `testcontainers` and reads the email back through Mailpit's API. The e2e Jest config sets default `SMTP_*` values in `test/support/smtp-env.ts`, so the other e2e tests start `AppModule` without a `.env`.
 
-## Accounts data
+## Accounts and login
 
-`src/auth/` holds the tables and repositories that sign-up, confirm, login and logout will use. No service or route uses them yet; `AuthModule` binds each repository to its Prisma version and exports nothing.
+`src/auth/` lets a person sign up with email and password, confirm the email, log in and log out. A global guard refuses every route that does not carry `@Public()` unless the call has a valid session token.
+
+| Route | Login | Body or query | Answer |
+|---|---|---|---|
+| `POST /auth/sign-up` | no | `{ email, password }` | `201`, empty. `409` taken email; `400` invalid email or password under 8 characters. |
+| `GET /auth/confirm?token=` | no | `token` from the email | `200`, an HTML page saying the email is confirmed. `400` unknown, used or expired token. |
+| `POST /auth/login` | no | `{ email, password }` | `200` `{ token }`. `401` wrong email or password; `403` email not confirmed. |
+| `POST /auth/logout` | yes | none | `204`. Ends the session of the token sent. |
+| `GET /auth/me` | yes | none | `200` `{ userId }`, a number. |
+
+Send the token as `Authorization: Bearer <token>`. Errors use Nest's body, `{ statusCode, message, error }`.
+
+- Sign-up trims and lower-cases the email, stores the password as an `argon2` hash, and mails `<PUBLIC_URL>/auth/confirm?token=<token>`. The link lasts 24 hours and works once. If the email does not go out, sign-up deletes the new account and answers the error, so the person can try again.
+- Sign-up takes one plain address. `a@x.test, b@x.test` and `Name <a@x.test>` answer `400` and send nothing.
+- Login checks the password before the confirmation. Unknown email and wrong password give the same `401`; only a caller with the right password sees `403`.
+- A session lasts 30 days. Logout deletes it; an expired or deleted token answers `401`.
+- Tokens are 32 random bytes in base64url. The database keeps only their SHA-256 hex.
+- `AuthGuard` in `src/common/` checks the token through the abstract `SessionVerifier`, also in `src/common/`. `AuthModule` binds it to `AuthService` and registers the guard as `APP_GUARD`, so `src/common/` imports nothing from `src/auth/`. The guard puts the caller's id and token on the request; `@CurrentUserId()` and `@SessionToken()` read them in a controller.
+- `AuthService` throws the errors in `auth.errors.ts`, which extend `DomainError`; `AllExceptionsFilter` maps them to status codes (see Errors and logs).
+- No route limits how often a caller can try to log in or sign up yet.
+
+To try it on a local run, after the Run locally steps:
+
+```sh
+curl -i -X POST localhost:3000/auth/sign-up -H 'Content-Type: application/json' -d '{"email":"a@x.test","password":"password1"}'
+# open the link in the email at http://localhost:8025
+curl -X POST localhost:3000/auth/login -H 'Content-Type: application/json' -d '{"email":"a@x.test","password":"password1"}'
+curl localhost:3000/auth/me -H 'Authorization: Bearer <token>'
+```
+
+### Accounts data
 
 | Table | Columns | Repository |
 |---|---|---|
@@ -104,12 +135,12 @@ To add a case or update one after the front changes:
 
 Deleting a user deletes its sessions and email tokens. Times are `timestamptz`.
 
-- `UsersRepository.create(email, passwordHash)` returns the new user, or `null` when the email is taken. `findByEmail(email)` matches the email exactly. `markConfirmed(userId, at)` sets `confirmed_at`, and does nothing for an unknown id.
+- `UsersRepository.create(email, passwordHash)` returns the new user, or `null` when the email is taken. `findByEmail(email)` matches the email exactly. `markConfirmed(userId, at)` sets `confirmed_at`, and does nothing for an unknown id. `delete(userId)` removes the user.
 - `SessionsRepository` and `EmailTokensRepository` share three methods: `create(tokenHash, userId, expiresAt)`, `findValid(tokenHash, now)` and `delete(tokenHash)`. `findValid` returns the row only while `expiresAt` is after `now`; at `now` it counts as expired. `delete` of an unknown hash does nothing.
-- The repositories store what they get. The caller hashes passwords and tokens and lower-cases the email before each call (AR-PAT-07). The `email` column is case-sensitive, so an email that is not lower-cased can open a second account.
+- The repositories store what they get. `AuthService` hashes passwords and tokens and lower-cases the email before each call (AR-PAT-07). The `email` column is case-sensitive, so code that skips the service and does not lower-case the email can open a second account.
 - Nothing deletes expired sessions or email tokens yet. `findValid` ignores them.
 
-`test/auth-repositories.e2e-spec.ts` runs these repositories against Postgres (see Checks).
+Unit specs for the service, controller and guard sit beside the code. `test/auth.e2e-spec.ts` runs the whole flow, with the email read back from Mailpit, and `test/auth-repositories.e2e-spec.ts` runs the repositories against Postgres (see Checks).
 
 ## Checks
 
