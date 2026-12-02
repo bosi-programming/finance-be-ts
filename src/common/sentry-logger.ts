@@ -40,6 +40,17 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+function stackAndContext(optionalParams: unknown[]): {
+  stack?: string;
+  context?: string;
+} {
+  const first = asString(optionalParams[0]);
+  if (optionalParams.length >= MIN_PARAMS_WITH_STACK) {
+    return { stack: first, context: asString(optionalParams.at(-1)) };
+  }
+  return isStack(first) ? { stack: first } : { context: first };
+}
+
 export class SentryLogger extends ConsoleLogger {
   log(message: unknown, ...optionalParams: unknown[]): void {
     super.log(message, ...optionalParams);
@@ -82,14 +93,9 @@ export class SentryLogger extends ConsoleLogger {
     message: unknown,
     optionalParams: unknown[],
   ): LogAttributes {
-    const first = asString(optionalParams[0]);
-    const onlyParam = optionalParams.length < MIN_PARAMS_WITH_STACK;
-    if (onlyParam && !isStack(first)) {
-      return this.withContext(stackAttribute(errorStack(message)), first);
-    }
-    const context = onlyParam ? undefined : asString(optionalParams.at(-1));
+    const { stack, context } = stackAndContext(optionalParams);
     return this.withContext(
-      stackAttribute(first ?? errorStack(message)),
+      stackAttribute(stack ?? errorStack(message)),
       context,
     );
   }
