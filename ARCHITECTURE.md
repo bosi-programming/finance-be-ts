@@ -190,8 +190,8 @@ graph LR
 - **Rule:** Code in `src/<a>/` must import from `src/<b>/` only `<b>.module.ts` and `<b>.service.ts`, and module `<b>` must list that service in its `exports`.
 - **Why:** Each module owns its tables; another module's repository is off limits (SRP at module level).
 - **Applies to:** `src/<feature>/**`
-- **Evidence:** no code yet.
-- **Exceptions:** Any module may import `src/budgets/allocation/`, `src/common/` and `src/database/`.
+- **Evidence:** `src/allocations/allocations.service.ts` imports `AppStateService` from `src/app-state/app-state.service.ts`, and `AllocationsModule` imports `AppStateModule`, which exports it.
+- **Exceptions:** Any module may import `src/budgets/allocation/`, `src/common/` and `src/database/`. `*.spec.ts` files may import another module's `*.entity.ts` and `*.errors.ts`, so a fake of that module's service can build its data and throw its errors (added 2026-12-02, BOS-239).
 - **Enforced by:** dependency-cruiser `forbidden` rule with path groups, `.dependency-cruiser.js`; review for the `exports` list.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.

@@ -88,12 +88,28 @@ module.exports = {
       comment:
         'AR-API-01: a module may import from another module only its <module>.module.ts or <module>.service.ts.',
       severity: 'error',
-      from: { path: '^src/([^/]+)/' },
+      from: { path: '^src/([^/]+)/', pathNot: SPEC },
       to: {
         path: '^src/[^/]+/',
         pathNot: [
           '^src/$1/',
           '^src/([^/]+)/\\1\\.(module|service)\\.ts$',
+          '^src/(common|database)/',
+          '^src/budgets/allocation/',
+        ],
+      },
+    },
+    {
+      name: 'ar-api-01-spec',
+      comment:
+        "AR-API-01: a *.spec.ts file may also import another module's <module>.entity.ts and <module>.errors.ts, to fake its service.",
+      severity: 'error',
+      from: { path: '^src/([^/]+)/.*\\.spec\\.ts$' },
+      to: {
+        path: '^src/[^/]+/',
+        pathNot: [
+          '^src/$1/',
+          '^src/([^/]+)/\\1\\.(module|service|entity|errors)\\.ts$',
           '^src/(common|database)/',
           '^src/budgets/allocation/',
         ],
