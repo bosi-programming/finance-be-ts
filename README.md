@@ -71,6 +71,25 @@ To add a case or update one after the front changes:
 
 `pnpm compare-fixtures` compares inputs only. A change to the front's rule shows up here only once you regenerate `expected`.
 
+## Accounts data
+
+`src/auth/` holds the tables and repositories that sign-up, confirm, login and logout will use. No service or route uses them yet; `AuthModule` binds each repository to its Prisma version and exports nothing.
+
+| Table | Columns | Repository |
+|---|---|---|
+| `users` | `id`, `email` (unique), `password_hash`, `confirmed_at` | `UsersRepository` |
+| `sessions` | `token_hash` (key), `user_id`, `expires_at` | `SessionsRepository` |
+| `email_tokens` | `token_hash` (key), `user_id`, `expires_at` | `EmailTokensRepository` |
+
+Deleting a user deletes its sessions and email tokens. Times are `timestamptz`.
+
+- `UsersRepository.create(email, passwordHash)` returns the new user, or `null` when the email is taken. `findByEmail(email)` matches the email exactly. `markConfirmed(userId, at)` sets `confirmed_at`, and does nothing for an unknown id.
+- `SessionsRepository` and `EmailTokensRepository` share three methods: `create(tokenHash, userId, expiresAt)`, `findValid(tokenHash, now)` and `delete(tokenHash)`. `findValid` returns the row only while `expiresAt` is after `now`; at `now` it counts as expired. `delete` of an unknown hash does nothing.
+- The repositories store what they get. The caller hashes passwords and tokens and lower-cases the email before each call (AR-PAT-07). The `email` column is case-sensitive, so an email that is not lower-cased can open a second account.
+- Nothing deletes expired sessions or email tokens yet. `findValid` ignores them.
+
+`test/auth-repositories.e2e-spec.ts` runs these repositories against Postgres (see Checks).
+
 ## Checks
 
 | Command | What it checks |
