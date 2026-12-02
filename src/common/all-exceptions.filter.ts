@@ -1,19 +1,44 @@
 import {
   type ArgumentsHost,
+  BadRequestException,
   Catch,
+  ConflictException,
+  ForbiddenException,
   HttpException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { SentryExceptionCaptured } from '@sentry/nestjs';
+import { DomainError, type DomainErrorKind } from './domain-error';
 
 const LOG_CONTEXT = 'AllExceptionsFilter';
 const FIRST_SERVER_ERROR_STATUS = 500;
 
+const HTTP_EXCEPTION_BY_KIND: Readonly<
+  Record<DomainErrorKind, new (message: string) => HttpException>
+> = {
+  'bad-request': BadRequestException,
+  unauthorized: UnauthorizedException,
+  forbidden: ForbiddenException,
+  conflict: ConflictException,
+};
+
+function toHttpException(exception: unknown): unknown {
+  if (!(exception instanceof DomainError)) {
+    return exception;
+  }
+  return new HTTP_EXCEPTION_BY_KIND[exception.kind](exception.message);
+}
+
 @Catch()
 export class AllExceptionsFilter extends BaseExceptionFilter {
-  @SentryExceptionCaptured()
   catch(exception: unknown, host: ArgumentsHost): void {
+    this.report(toHttpException(exception), host);
+  }
+
+  @SentryExceptionCaptured()
+  private report(exception: unknown, host: ArgumentsHost): void {
     this.logOnce(exception);
     super.catch(exception, host);
   }
