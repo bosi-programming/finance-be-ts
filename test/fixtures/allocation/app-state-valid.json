@@ -1,0 +1,70 @@
+{
+  "source": "samples/app-state-valid.json",
+  "input": {
+    "version": "v0",
+    "salary": 5000,
+    "budgets": [
+      {
+        "id": "1",
+        "name": "Rent",
+        "type": "fixed",
+        "value": 2000,
+        "category": "Housing"
+      },
+      {
+        "id": "2",
+        "name": "Travel",
+        "type": "percentage",
+        "value": 60,
+        "category": "Hobbies"
+      },
+      {
+        "id": "3",
+        "name": "Savings",
+        "type": "percentage",
+        "value": 30,
+        "category": "Savings"
+      }
+    ]
+  },
+  "expected": {
+    "salary": 5000,
+    "fixedTotal": 2000,
+    "percentageTotal": 2700,
+    "remainder": 3000,
+    "remaining": 300,
+    "allocations": [
+      {
+        "id": "1",
+        "name": "Rent",
+        "type": "fixed",
+        "value": 2000,
+        "category": "Housing",
+        "amount": 2000
+      },
+      {
+        "id": "2",
+        "name": "Travel",
+        "type": "percentage",
+        "value": 60,
+        "category": "Hobbies",
+        "amount": 1800
+      },
+      {
+        "id": "3",
+        "name": "Savings",
+        "type": "percentage",
+        "value": 30,
+        "category": "Savings",
+        "amount": 900
+      }
+    ],
+    "categoryTotals": {
+      "Housing": 2000,
+      "Hobbies": 1800,
+      "Savings": 900
+    },
+    "error": null,
+    "warning": null
+  }
+}

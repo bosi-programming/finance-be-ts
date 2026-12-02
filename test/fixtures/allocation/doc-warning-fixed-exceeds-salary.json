@@ -1,0 +1,54 @@
+{
+  "source": "docs/budget-domain-model.md#warning-fixed-exceeds-salary",
+  "input": {
+    "version": "v0",
+    "salary": 5000,
+    "budgets": [
+      {
+        "id": "1",
+        "name": "Rent",
+        "type": "fixed",
+        "value": 6000,
+        "category": "Housing"
+      },
+      {
+        "id": "2",
+        "name": "Travel",
+        "type": "percentage",
+        "value": 50,
+        "category": "Hobbies"
+      }
+    ]
+  },
+  "expected": {
+    "salary": 5000,
+    "fixedTotal": 6000,
+    "percentageTotal": -500,
+    "remainder": -1000,
+    "remaining": -500,
+    "allocations": [
+      {
+        "id": "1",
+        "name": "Rent",
+        "type": "fixed",
+        "value": 6000,
+        "category": "Housing",
+        "amount": 6000
+      },
+      {
+        "id": "2",
+        "name": "Travel",
+        "type": "percentage",
+        "value": 50,
+        "category": "Hobbies",
+        "amount": -500
+      }
+    ],
+    "categoryTotals": {
+      "Housing": 6000,
+      "Hobbies": -500
+    },
+    "error": null,
+    "warning": "Fixed budgets exceed the salary"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "source": "docs/budget-domain-model.md#error-percentages-exceed-100",
+  "input": {
+    "version": "v0",
+    "salary": 5000,
+    "budgets": [
+      {
+        "id": "1",
+        "name": "Rent",
+        "type": "fixed",
+        "value": 2000,
+        "category": "Housing"
+      },
+      {
+        "id": "2",
+        "name": "Travel",
+        "type": "percentage",
+        "value": 60,
+        "category": "Hobbies"
+      },
+      {
+        "id": "3",
+        "name": "Savings",
+        "type": "percentage",
+        "value": 50,
+        "category": "Savings"
+      }
+    ]
+  },
+  "expected": {
+    "salary": 5000,
+    "fixedTotal": 2000,
+    "percentageTotal": 3300,
+    "remainder": 3000,
+    "remaining": -300,
+    "allocations": [
+      {
+        "id": "1",
+        "name": "Rent",
+        "type": "fixed",
+        "value": 2000,
+        "category": "Housing",
+        "amount": 2000
+      },
+      {
+        "id": "2",
+        "name": "Travel",
+        "type": "percentage",
+        "value": 60,
+        "category": "Hobbies",
+        "amount": 1800
+      },
+      {
+        "id": "3",
+        "name": "Savings",
+        "type": "percentage",
+        "value": 50,
+        "category": "Savings",
+        "amount": 1500
+      }
+    ],
+    "categoryTotals": {
+      "Housing": 2000,
+      "Hobbies": 1800,
+      "Savings": 1500
+    },
+    "error": "Percentage budgets cannot exceed 100%",
+    "warning": null
+  }
+}
