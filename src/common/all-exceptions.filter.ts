@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   HttpException,
   Logger,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
@@ -22,6 +23,7 @@ const HTTP_EXCEPTION_BY_KIND: Readonly<
   unauthorized: UnauthorizedException,
   forbidden: ForbiddenException,
   conflict: ConflictException,
+  'not-found': NotFoundException,
 };
 
 function toHttpException(exception: unknown): unknown {

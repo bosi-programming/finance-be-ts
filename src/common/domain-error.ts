@@ -1,5 +1,5 @@
 export type DomainErrorKind =
-  'bad-request' | 'unauthorized' | 'forbidden' | 'conflict';
+  'bad-request' | 'unauthorized' | 'forbidden' | 'conflict' | 'not-found';
 
 export class DomainError extends Error {
   constructor(
