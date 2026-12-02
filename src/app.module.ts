@@ -7,6 +7,7 @@ import { validateEnv } from './common/env';
 import { ErrorReportingModule } from './common/error-reporting.module';
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
+import { McpModule } from './mcp/mcp.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { HealthModule } from './health/health.module';
     AuthModule,
     AppStateModule,
     AllocationsModule,
+    McpModule,
     ErrorReportingModule,
   ],
 })
