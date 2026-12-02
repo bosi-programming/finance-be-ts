@@ -148,6 +148,24 @@ describe('allocateBudgets', () => {
       expect(result.percentageTotal).toBe(623.45);
       expect(result.remaining).toBeCloseTo(376.55, 10);
     });
+
+    it('full plan gives remaining 0 when amounts miss remainder in floats', () => {
+      const result = allocateBudgets(10.1, [
+        percentage('a', 10),
+        percentage('b', 20),
+        percentage('c', 70),
+      ]);
+
+      expect({
+        amounts: amountsOf(result),
+        percentageTotal: result.percentageTotal,
+        remaining: result.remaining,
+      }).toStrictEqual({
+        amounts: [1.01, 2.02, 7.07],
+        percentageTotal: 10.100000000000001,
+        remaining: 0,
+      });
+    });
   });
 
   describe('edge cases', () => {
@@ -163,6 +181,34 @@ describe('allocateBudgets', () => {
         error: null,
         warning: null,
       });
+    });
+
+    it('budgets in one category add up in categoryTotals', () => {
+      const result = allocateBudgets(1000, [
+        { ...fixed('a', 100), category: 'Home' },
+        { ...fixed('b', 50), category: 'Home' },
+        { ...percentage('c', 10), category: 'Fun' },
+      ]);
+
+      expect(result.categoryTotals).toStrictEqual({ Home: 150, Fun: 85 });
+    });
+
+    it('tiny negative percentage amount rounds to 0, not -0', () => {
+      const result = allocateBudgets(0, [
+        fixed('a', 0.004),
+        percentage('b', 50),
+      ]);
+
+      expect(Object.is(amountsOf(result)[1], 0)).toBe(true);
+    });
+
+    it('negative half cent rounds away from zero', () => {
+      const result = allocateBudgets(0, [
+        fixed('a', 0.01),
+        percentage('b', 50),
+      ]);
+
+      expect(amountsOf(result)).toStrictEqual([0.01, -0.01]);
     });
 
     it('does not mutate the budgets passed in', () => {

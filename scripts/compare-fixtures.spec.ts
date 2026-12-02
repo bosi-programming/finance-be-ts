@@ -128,6 +128,39 @@ describe('compareFixtures', () => {
     });
   });
 
+  it('missing fixtures folder fails naming the folder', () => {
+    rmSync(fixturesDir, { recursive: true });
+
+    expect(compareFixtures({ fixturesDir, financeDir })).toEqual({
+      ok: false,
+      problems: [expect.stringContaining(fixturesDir)],
+    });
+  });
+
+  it('fixture without a source is skipped', () => {
+    writeJson(join(fixturesDir, 'no-source.json'), { input: SAMPLE });
+
+    expect(compareFixtures({ fixturesDir, financeDir })).toEqual({
+      ok: true,
+      problems: [],
+    });
+  });
+
+  it('non-JSON files in the fixtures folder are ignored', () => {
+    writeSample('app-state-valid.json', SAMPLE);
+    writeFixture(
+      'app-state-valid.json',
+      'samples/app-state-valid.json',
+      SAMPLE,
+    );
+    writeFileSync(join(fixturesDir, 'README.md'), '# not JSON\n');
+
+    expect(compareFixtures({ fixturesDir, financeDir })).toEqual({
+      ok: true,
+      problems: [],
+    });
+  });
+
   it('doc-sourced fixtures are not compared', () => {
     writeFixture(
       'doc-valid-plan-with-remaining.json',
