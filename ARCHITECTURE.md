@@ -400,7 +400,7 @@ graph LR
 - **Why:** The Nest CLI names files this way, and the dependency-cruiser rules match on these suffixes.
 - **Applies to:** `src/<feature>/**`
 - **Evidence:** no code yet.
-- **Exceptions:** `src/budgets/allocation/`, which holds plain function files. A module with more than one table names each repository after its table: `<table>.repository.ts` and `<table>.pg-repository.ts`, as in `src/auth/`. `src/email/` keeps the abstract class `EmailSender` in `email.service.ts`, so other modules may import it under AR-API-01, and its SMTP version in `email.smtp-service.ts`, named like a `pg-repository`.
+- **Exceptions:** `src/budgets/allocation/`, which holds plain function files. A module with more than one table names each repository after its table: `<table>.repository.ts` and `<table>.pg-repository.ts`, as in `src/auth/`. `src/email/` keeps the abstract class `EmailSender` in `email.service.ts`, so other modules may import it under AR-API-01, and its SMTP version in `email.smtp-service.ts`, named like a `pg-repository`. `src/mcp/mcp.server.ts` holds the transport, the strategy and `startMcpServer`, which `main.ts` calls: plain objects and a function, not a Nest provider.
 - **Enforced by:** review.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
