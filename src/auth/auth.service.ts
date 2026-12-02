@@ -18,7 +18,8 @@ import { UsersRepository } from './users.repository';
 
 const TOKEN_BYTES = 32;
 const HOUR_MS = 60 * 60 * 1000;
-const CONFIRM_TOKEN_TTL_MS = 24 * HOUR_MS;
+const CONFIRM_TOKEN_TTL_HOURS = 24;
+const CONFIRM_TOKEN_TTL_MS = CONFIRM_TOKEN_TTL_HOURS * HOUR_MS;
 const SESSION_TTL_MS = 30 * 24 * HOUR_MS;
 const CONFIRM_SUBJECT = 'Confirm your email';
 
@@ -39,7 +40,7 @@ function expiresIn(ttlMs: number): Date {
 }
 
 function confirmText(link: string): string {
-  return `Open this link to confirm your email:\n\n${link}\n\nThe link expires in 24 hours.`;
+  return `Open this link to confirm your email:\n\n${link}\n\nThe link expires in ${CONFIRM_TOKEN_TTL_HOURS} hours.`;
 }
 
 @Injectable()
