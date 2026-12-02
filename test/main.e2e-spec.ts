@@ -1,5 +1,7 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { INestApplication } from '@nestjs/common';
+import type { PrismaService as PrismaServiceType } from '../src/database/prisma.service';
 import request from 'supertest';
 import { restoreDatabaseUrl } from './support/env';
 import { startTestDatabase, TestDatabase } from './support/postgres';
@@ -27,6 +29,7 @@ describe('bootstrap', () => {
   let disconnect: jest.SpyInstance;
   let sentryLog: jest.SpyInstance;
   let filterCatch: jest.SpyInstance;
+  let prisma: PrismaServiceType;
 
   beforeAll(async () => {
     database = await startTestDatabase();
@@ -49,7 +52,8 @@ describe('bootstrap', () => {
       );
       const { bootstrap } = await import('../src/main');
       app = await bootstrap();
-      disconnect = jest.spyOn(app.get(PrismaService), '$disconnect');
+      prisma = app.get(PrismaService);
+      disconnect = jest.spyOn(prisma, '$disconnect');
     });
   });
 
@@ -84,6 +88,47 @@ describe('bootstrap', () => {
 
     expect(response.status).toBe(404);
     expect(filterCatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('serves the six MCP tools on POST /mcp', async () => {
+    const user = await prisma.user.create({
+      data: {
+        email: `${randomUUID()}@x.test`,
+        passwordHash: 'hash',
+        confirmedAt: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    });
+    const token = randomUUID();
+    await prisma.session.create({
+      data: {
+        tokenHash: createHash('sha256').update(token).digest('hex'),
+        userId: user.id,
+        expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+      },
+    });
+
+    const response = await request(`http://127.0.0.1:${port}`)
+      .post('/mcp')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'application/json')
+      .set('Accept', 'application/json, text/event-stream')
+      .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
+
+    const body = response.body as { result?: { tools: { name: string }[] } };
+    expect({
+      status: response.status,
+      names: (body.result?.tools ?? []).map((tool) => tool.name).sort(),
+    }).toEqual({
+      status: 200,
+      names: [
+        'calculate_allocation',
+        'create_budget',
+        'delete_budget',
+        'get_app_state',
+        'set_salary',
+        'update_budget',
+      ],
+    });
   });
 
   it('closing the app disconnects Prisma', async () => {
