@@ -154,7 +154,8 @@ Unit specs for the service, controller and guard sit beside the code. `test/auth
 
 `updatedAt` is an ISO 8601 string, the time of the last save. Without a token both routes answer `401`.
 
-- `PUT` takes `version` `v0`, a `salary` of at least 0 (not `null`) and a `budgets` array, which may be empty. Each budget needs a non-empty `id`, `name` and `category`, a `type` of `fixed` or `percentage`, and a `value` of at least 0. Any other key, at the top or inside a budget, answers `400`.
+- `PUT` takes `version` `v0`, a `salary` of at least 0 (not `null`) and a `budgets` array, which may be empty. Each budget needs a non-empty `id`, `name` and `category`, a `type` of `fixed` or `percentage`, and a `value` of at least 0. Each item of `budgets` must be an object, and `id`, `name` and `category` may not hold the null character `\u0000`, which Postgres `jsonb` refuses. Any other key, at the top or inside a budget, answers `400`.
+- A body nested too deeply for the global `ValidationPipe` answers `400` `Request body is nested too deeply`, not `500`.
 - Percentages that add up to more than 100% and fixed budgets above the salary save as sent; the calculation reports them, not the save.
 - `AppStateService` checks that budget ids are unique, stamps the save time and throws `AppStateNotFoundError` (`not-found`) or `DuplicateBudgetIdError` (`bad-request`). `AppStateModule` exports it for other modules.
 - `AppStateRepository.find(userId)` returns `{ state, updatedAt }` or `null`; `save(userId, state, updatedAt)` creates or replaces the row and returns what it stored. Both filter by `userId` (AR-DAT-01).
