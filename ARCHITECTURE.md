@@ -165,8 +165,8 @@ graph LR
 - **Rule:** Files in `src/budgets/allocation/` must import nothing outside `src/budgets/allocation/`, including `@nestjs/*`, `@prisma/client` and `@sentry/nestjs`.
 - **Why:** The calculation must match the front's `allocateBudgets.ts` and run in tests without starting Nest.
 - **Applies to:** `src/budgets/allocation/**`
-- **Evidence:** no code yet.
-- **Exceptions:** None.
+- **Evidence:** `allocate-budgets.ts`, `plan-checks.ts`, `money.ts` and `allocation.types.ts` in `src/budgets/allocation/` import only each other.
+- **Exceptions:** `*.spec.ts` files, which read the JSON cases in `test/fixtures/allocation/` with `node:fs` and `node:path` (AR-TST-03).
 - **Enforced by:** dependency-cruiser `forbidden` rule, `.dependency-cruiser.js`.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
@@ -420,7 +420,7 @@ graph LR
 - **Applies to:** `test/fixtures/allocation/**`, `../Finance/samples/**`
 - **Evidence:** no code yet. The front has 4 sample files in `../Finance/samples/` and examples in `../Finance/docs/budget-domain-model.md`.
 - **Exceptions:** None.
-- **Enforced by:** `scripts/compare-fixtures` (planned) in the pre-commit hook, where both repos sit side by side; a Jest spec in `src/budgets/allocation/` that runs every fixture. The expected results come from running the front's `allocateBudgets` on each case.
+- **Enforced by:** `scripts/compare-fixtures` in the pre-commit hook, where both repos sit side by side; a Jest spec in `src/budgets/allocation/` that runs every fixture. The expected results come from running the front's `allocateBudgets` on each case.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
 
@@ -429,4 +429,4 @@ graph LR
 - Should `../Finance/src/domain/budgets/` become a shared git package, like `bosi-design-system`, so both sides import one calculation and AR-TST-03 goes away? Not now, per the owner on 2026-12-01. — the owner.
 - Does `@rekog/mcp-nest` support streamable HTTP in its current version? If not, AR-PAT-08 uses `@modelcontextprotocol/sdk` in a controller. — whoever creates the Nest project, from the package docs.
 - How does an MCP client send the session token from the email and password login of AR-PAT-07, now that there is no OAuth? — the owner.
-- Write and run the planned configs (`.dependency-cruiser.js`, `eslint.config.mjs`, Jest, `scripts/compare-fixtures`, `src/instrument.ts`) in the commit that creates the Nest project, and list each breach as an exception or as work. — the owner. Partly answered on 2026-12-01 by BOS-229: `.dependency-cruiser.js`, `eslint.config.mjs` and the Jest configs exist and pass on the code BOS-229 writes, with no breach. `scripts/compare-fixtures` (BOS-231) and `src/instrument.ts` (BOS-230) stay planned.
+- Write and run the planned configs (`.dependency-cruiser.js`, `eslint.config.mjs`, Jest, `scripts/compare-fixtures`, `src/instrument.ts`) in the commit that creates the Nest project, and list each breach as an exception or as work. — the owner. Partly answered on 2026-12-01 by BOS-229: `.dependency-cruiser.js`, `eslint.config.mjs` and the Jest configs exist and pass on the code BOS-229 writes, with no breach. `scripts/compare-fixtures` done by BOS-231; `src/instrument.ts` done by BOS-230.

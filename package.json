@@ -7,16 +7,18 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "postinstall": "prisma generate",
-    "lint": "eslint \"{src,test}/**/*.ts\"",
-    "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
+    "prepare": "simple-git-hooks",
+    "lint": "eslint \"{src,test,scripts}/**/*.ts\"",
+    "lint:fix": "eslint \"{src,test,scripts}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json",
     "depcruise": "depcruise src --config .dependency-cruiser.js",
+    "compare-fixtures": "ts-node --transpile-only scripts/run-compare-fixtures.ts",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
@@ -57,6 +59,7 @@
     "jest": "^30.0.0",
     "prettier": "^3.4.2",
     "prisma": "7.10.1",
+    "simple-git-hooks": "^2.14.0",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
     "testcontainers": "^12.2.2",
@@ -66,6 +69,9 @@
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm compare-fixtures"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -82,7 +88,11 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>",
+      "<rootDir>/../scripts"
+    ]
   },
   "packageManager": "pnpm@10.26.0",
   "engines": {
@@ -99,6 +109,7 @@
       "@parcel/watcher",
       "cpu-features",
       "protobufjs",
+      "simple-git-hooks",
       "ssh2"
     ]
   }

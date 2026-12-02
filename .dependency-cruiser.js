@@ -66,7 +66,7 @@ module.exports = {
       comment:
         'AR-DEP-06: src/budgets/allocation/ must import nothing outside itself.',
       severity: 'error',
-      from: { path: '^src/budgets/allocation/' },
+      from: { path: '^src/budgets/allocation/', pathNot: SPEC },
       to: { pathNot: '^src/budgets/allocation/' },
     },
     {
