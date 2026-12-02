@@ -10,14 +10,15 @@ import { type AuthenticatedRequest } from './session.decorators';
 import { SessionVerifier } from './session-verifier';
 
 const BEARER_PREFIX = 'Bearer ';
+const UNAUTHORIZED = 'Unauthorized';
 
 function readBearerToken(header: string | undefined): string {
   if (!header?.startsWith(BEARER_PREFIX)) {
-    throw new UnauthorizedException();
+    throw new UnauthorizedException(UNAUTHORIZED);
   }
   const token = header.slice(BEARER_PREFIX.length);
   if (token === '') {
-    throw new UnauthorizedException();
+    throw new UnauthorizedException(UNAUTHORIZED);
   }
   return token;
 }
@@ -37,7 +38,7 @@ export class AuthGuard implements CanActivate {
     const token = readBearerToken(request.headers.authorization);
     const userId = await this.verifier.verify(token);
     if (userId === null) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException(UNAUTHORIZED);
     }
     request.userId = userId;
     request.sessionToken = token;

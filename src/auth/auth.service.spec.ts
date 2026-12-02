@@ -98,8 +98,12 @@ class FakeSessionsRepository extends SessionsRepository {
 
 class FakeEmailTokensRepository extends EmailTokensRepository {
   readonly store = new FakeTokenStore();
+  failure: Error | null = null;
 
   create(tokenHash: string, userId: number, expiresAt: Date): Promise<void> {
+    if (this.failure) {
+      return Promise.reject(this.failure);
+    }
     return this.store.create(tokenHash, userId, expiresAt);
   }
 
@@ -315,6 +319,20 @@ describe('AuthService', () => {
 
       await expect(service.signUp('a@x.test', password)).rejects.toBe(failure);
       expect(users.rows.size).toBe(0);
+    });
+
+    it('signUp deletes the new user and rethrows when emailTokens.create rejects', async () => {
+      const failure = new Error('database down');
+      emailTokens.failure = failure;
+
+      await expect(service.signUp('a@x.test', password)).rejects.toBe(failure);
+      expect(users.rows.size).toBe(0);
+    });
+
+    it('signUp mails a text saying the link expires in 24 hours', async () => {
+      await service.signUp('a@x.test', password);
+
+      expect(sender.sent[0].text).toContain('The link expires in 24 hours.');
     });
   });
 

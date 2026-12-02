@@ -74,7 +74,11 @@ describe('AuthGuard', () => {
     const res = await request(app.getHttpServer()).get('/guarded/private');
 
     expect(res.status).toBe(401);
-    expect(res.body).toEqual({ statusCode: 401, message: 'Unauthorized' });
+    expect(res.body).toEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+      error: 'Unauthorized',
+    });
   });
 
   it('guard answers 401 for a header without the Bearer prefix', async () => {
@@ -107,6 +111,11 @@ describe('AuthGuard', () => {
       .set('Authorization', 'Bearer bad-token');
 
     expect(res.status).toBe(401);
+    expect(res.body).toEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+      error: 'Unauthorized',
+    });
   });
 
   it('guard passes a valid token and sets request.userId and request.sessionToken', async () => {

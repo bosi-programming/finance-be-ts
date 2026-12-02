@@ -190,6 +190,59 @@ describe('auth routes', () => {
     const res = await http().get('/auth/me');
 
     expect(res.status).toBe(401);
+    expect(res.body).toEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+      error: 'Unauthorized',
+    });
+  });
+
+  it('login with an empty email answers 400', async () => {
+    const res = await http().post('/auth/login').send({ email: '', password });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('login with an empty password answers 400', async () => {
+    const res = await http()
+      .post('/auth/login')
+      .send({ email: uniqueEmail(), password: '' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('confirm with no token answers 400', async () => {
+    const res = await http().get('/auth/confirm');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      statusCode: 400,
+      message: ['token should not be empty', 'token must be a string'],
+      error: 'Bad Request',
+    });
+  });
+
+  it('confirm with an empty token answers 400', async () => {
+    const res = await http().get('/auth/confirm?token=');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      statusCode: 400,
+      message: ['token should not be empty'],
+      error: 'Bad Request',
+    });
+  });
+
+  it('sign-up with spaces around the email answers 201 and mails the trimmed address', async () => {
+    const email = uniqueEmail();
+
+    const res = await signUp(`  ${email.toUpperCase()} `);
+
+    const list = await listMessages(mailpit);
+    expect([res.status, list.messages[0]?.To[0]?.Address]).toEqual([
+      201,
+      email,
+    ]);
   });
 
   it('me with an expired session answers 401', async () => {
