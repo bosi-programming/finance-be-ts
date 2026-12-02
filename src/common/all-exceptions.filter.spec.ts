@@ -183,6 +183,7 @@ describe('AllExceptionsFilter', () => {
     ['unauthorized', 401, 'Unauthorized'],
     ['forbidden', 403, 'Forbidden'],
     ['conflict', 409, 'Conflict'],
+    ['not-found', 404, 'Not Found'],
   ])(
     'DomainError of kind %s answers %i with { statusCode, message, error }',
     async (kind, status, error) => {
