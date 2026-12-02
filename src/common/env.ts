@@ -12,6 +12,7 @@ export interface SmtpEnv {
 export interface Env extends SmtpEnv {
   DATABASE_URL: string;
   PORT: number;
+  PUBLIC_URL: string;
   SENTRY_DSN?: string;
   SENTRY_ENVIRONMENT?: string;
 }
@@ -19,6 +20,7 @@ export interface Env extends SmtpEnv {
 const DEFAULT_PORT = 3000;
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
+const TRAILING_SLASHES = /\/+$/;
 const DEFAULT_SMTP_SECURITY: SmtpSecurity = 'tls';
 const SMTP_SECURITY_VALUES: readonly SmtpSecurity[] = [
   'tls',
@@ -35,6 +37,10 @@ function readRequiredString(key: string, value: unknown): string {
     throw new Error(`${key} must be a non-empty string`);
   }
   return value;
+}
+
+function readUrl(key: string, value: unknown): string {
+  return readRequiredString(key, value).replace(TRAILING_SLASHES, '');
 }
 
 function parsePort(key: string, value: unknown): number {
@@ -117,6 +123,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
   return {
     DATABASE_URL: readRequiredString('DATABASE_URL', config.DATABASE_URL),
     PORT: readPort(config.PORT),
+    PUBLIC_URL: readUrl('PUBLIC_URL', config.PUBLIC_URL),
     SENTRY_DSN: readOptionalString('SENTRY_DSN', config.SENTRY_DSN),
     SENTRY_ENVIRONMENT: readOptionalString(
       'SENTRY_ENVIRONMENT',
