@@ -3,12 +3,35 @@ import {
   Controller,
   Get,
   INestApplication,
-  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { ErrorReportingModule } from './error-reporting.module';
+
+type SentryCore = { captureException: (...args: unknown[]) => string };
+
+const sentryCore = jest.requireActual<SentryCore>(
+  require.resolve('@sentry/core', {
+    paths: [require.resolve('@sentry/nestjs')],
+  }),
+);
+
+type LoggerSpies = Record<
+  'log' | 'error' | 'warn' | 'debug' | 'verbose' | 'fatal',
+  jest.Mock
+>;
+
+function spyLogger(): LoggerSpies {
+  return {
+    log: jest.fn(),
+    error: jest.fn(),
+    warn: jest.fn(),
+    debug: jest.fn(),
+    verbose: jest.fn(),
+    fatal: jest.fn(),
+  };
+}
 
 @Controller('spec')
 class ThrowingController {
@@ -36,18 +59,21 @@ class ThrowingController {
 
 describe('AllExceptionsFilter', () => {
   let app: INestApplication;
-  let errorSpy: jest.SpyInstance;
-  let warnSpy: jest.SpyInstance;
+  let logger: LoggerSpies;
+  let captureSpy: jest.SpyInstance;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ErrorReportingModule],
       controllers: [ThrowingController],
     }).compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    logger = spyLogger();
+    app = moduleRef.createNestApplication({ logger });
     await app.init();
-    errorSpy = jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
-    warnSpy = jest.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+    jest.clearAllMocks();
+    captureSpy = jest
+      .spyOn(sentryCore, 'captureException')
+      .mockImplementation(() => 'event-id');
   });
 
   afterEach(async () => {
@@ -68,13 +94,16 @@ describe('AllExceptionsFilter', () => {
   it('plain Error is logged once as error', async () => {
     await request(app.getHttpServer()).get('/spec/error');
 
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(errorSpy).toHaveBeenCalledWith(
-      'boom',
-      expect.stringContaining('Error: boom'),
-      'AllExceptionsFilter',
-    );
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error.mock.calls[0][0]).toEqual(new Error('boom'));
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('plain Error is sent to Sentry once', async () => {
+    await request(app.getHttpServer()).get('/spec/error');
+
+    expect(captureSpy).toHaveBeenCalledTimes(1);
+    expect(captureSpy.mock.calls[0][0]).toEqual(new Error('boom'));
   });
 
   it('4xx HttpException keeps its status and body', async () => {
@@ -91,9 +120,18 @@ describe('AllExceptionsFilter', () => {
   it('4xx HttpException is logged once as warn', async () => {
     await request(app.getHttpServer()).get('/spec/bad-request');
 
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy).toHaveBeenCalledWith('bad input', 'AllExceptionsFilter');
-    expect(errorSpy).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'bad input',
+      'AllExceptionsFilter',
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('4xx HttpException is not sent to Sentry', async () => {
+    await request(app.getHttpServer()).get('/spec/bad-request');
+
+    expect(captureSpy).not.toHaveBeenCalled();
   });
 
   it('5xx HttpException keeps its status and body and logs as error', async () => {
@@ -105,8 +143,20 @@ describe('AllExceptionsFilter', () => {
       message: 'down',
       error: 'Service Unavailable',
     });
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      'down',
+      expect.stringContaining('ServiceUnavailableException: down'),
+      'AllExceptionsFilter',
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('non-Error throw is sent to Sentry once', async () => {
+    await request(app.getHttpServer()).get('/spec/string');
+
+    expect(captureSpy).toHaveBeenCalledTimes(1);
+    expect(captureSpy.mock.calls[0][0]).toBe('oops');
   });
 
   it('non-Error throw answers 500 and logs its string', async () => {
@@ -117,7 +167,7 @@ describe('AllExceptionsFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     });
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(errorSpy.mock.calls[0][0]).toBe('oops');
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error.mock.calls[0][0]).toBe('oops');
   });
 });

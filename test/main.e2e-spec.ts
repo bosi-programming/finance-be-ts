@@ -25,6 +25,8 @@ describe('bootstrap', () => {
   let configureApp: jest.SpyInstance;
   let enableShutdownHooks: jest.SpyInstance;
   let disconnect: jest.SpyInstance;
+  let sentryLog: jest.SpyInstance;
+  let filterCatch: jest.SpyInstance;
 
   beforeAll(async () => {
     database = await startTestDatabase();
@@ -35,6 +37,11 @@ describe('bootstrap', () => {
       const configureAppModule = await import('../src/common/configure-app');
       const { NestApplication } = await import('@nestjs/core');
       const { PrismaService } = await import('../src/database/prisma.service');
+      const { SentryLogger } = await import('../src/common/sentry-logger');
+      const { AllExceptionsFilter } =
+        await import('../src/common/all-exceptions.filter');
+      sentryLog = jest.spyOn(SentryLogger.prototype, 'log');
+      filterCatch = jest.spyOn(AllExceptionsFilter.prototype, 'catch');
       configureApp = jest.spyOn(configureAppModule, 'configureApp');
       enableShutdownHooks = jest.spyOn(
         NestApplication.prototype,
@@ -66,6 +73,17 @@ describe('bootstrap', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok' });
+  });
+
+  it('routes Nest Logger calls through SentryLogger', () => {
+    expect(sentryLog).toHaveBeenCalled();
+  });
+
+  it('answers an unknown route through AllExceptionsFilter', async () => {
+    const response = await request(`http://127.0.0.1:${port}`).get('/nope');
+
+    expect(response.status).toBe(404);
+    expect(filterCatch).toHaveBeenCalledTimes(1);
   });
 
   it('closing the app disconnects Prisma', async () => {

@@ -10,13 +10,6 @@ import { SentryExceptionCaptured } from '@sentry/nestjs';
 const LOG_CONTEXT = 'AllExceptionsFilter';
 const FIRST_SERVER_ERROR_STATUS = 500;
 
-function isClientError(exception: unknown): boolean {
-  return (
-    exception instanceof HttpException &&
-    exception.getStatus() < FIRST_SERVER_ERROR_STATUS
-  );
-}
-
 @Catch()
 export class AllExceptionsFilter extends BaseExceptionFilter {
   @SentryExceptionCaptured()
@@ -26,12 +19,13 @@ export class AllExceptionsFilter extends BaseExceptionFilter {
   }
 
   private logOnce(exception: unknown): void {
-    const isError = exception instanceof Error;
-    const text = isError ? exception.message : String(exception);
-    if (isClientError(exception)) {
-      Logger.warn(text, LOG_CONTEXT);
+    if (!(exception instanceof HttpException)) {
       return;
     }
-    Logger.error(text, isError ? exception.stack : undefined, LOG_CONTEXT);
+    if (exception.getStatus() < FIRST_SERVER_ERROR_STATUS) {
+      Logger.warn(exception.message, LOG_CONTEXT);
+      return;
+    }
+    Logger.error(exception.message, exception.stack, LOG_CONTEXT);
   }
 }

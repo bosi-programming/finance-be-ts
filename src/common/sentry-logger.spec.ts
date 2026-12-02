@@ -73,4 +73,51 @@ describe('SentryLogger', () => {
 
     expect(Sentry.logger.info).toHaveBeenCalledWith('{"a":1}', {});
   });
+
+  it('error with one stack-shaped param sends it as stack', () => {
+    const stack = 'Error: x\n    at fn (/app/file.ts:1:2)';
+
+    new SentryLogger().error('x', stack);
+
+    expect(Sentry.logger.error).toHaveBeenCalledWith('x', { stack });
+  });
+
+  it('error with one plain param sends it as context', () => {
+    new SentryLogger().error('x', 'Ctx');
+
+    expect(Sentry.logger.error).toHaveBeenCalledWith('x', { context: 'Ctx' });
+  });
+
+  it('an Error sent to error carries its stack', () => {
+    const err = new Error('boom');
+
+    new SentryLogger().error(err, undefined, 'Ctx');
+
+    expect(Sentry.logger.error).toHaveBeenCalledWith('boom', {
+      context: 'Ctx',
+      stack: err.stack,
+    });
+  });
+
+  it('a circular object message does not throw', () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+
+    expect(() => new SentryLogger().log(circular)).not.toThrow();
+    expect(Sentry.logger.info).toHaveBeenCalledWith('[object Object]', {});
+  });
+
+  it('an undefined message is sent as text', () => {
+    new SentryLogger().log(undefined);
+
+    expect(Sentry.logger.info).toHaveBeenCalledWith('undefined', {});
+  });
+
+  it('falls back to the logger context when no context is given', () => {
+    new SentryLogger('Ctx').log('hello');
+
+    expect(Sentry.logger.info).toHaveBeenCalledWith('hello', {
+      context: 'Ctx',
+    });
+  });
 });

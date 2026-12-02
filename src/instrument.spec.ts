@@ -50,4 +50,13 @@ describe('initSentry', () => {
 
     expect(Sentry.init).toHaveBeenCalledWith({ dsn, environment: undefined });
   });
+
+  it('trims spaces around dsn and environment', () => {
+    initSentry({ SENTRY_DSN: ` ${dsn} `, SENTRY_ENVIRONMENT: ' production ' });
+
+    expect(Sentry.init).toHaveBeenCalledWith({
+      dsn,
+      environment: 'production',
+    });
+  });
 });

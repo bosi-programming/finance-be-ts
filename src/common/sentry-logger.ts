@@ -4,6 +4,15 @@ import * as Sentry from '@sentry/nestjs';
 type LogAttributes = Record<string, string>;
 
 const MIN_PARAMS_WITH_STACK = 2;
+const NEST_STACK_FORMAT = /^(.)+\n\s+at .+:\d+:\d+/;
+
+function toJson(message: unknown): string | undefined {
+  try {
+    return JSON.stringify(message);
+  } catch {
+    return undefined;
+  }
+}
 
 function toText(message: unknown): string {
   if (typeof message === 'string') {
@@ -12,7 +21,19 @@ function toText(message: unknown): string {
   if (message instanceof Error) {
     return message.message;
   }
-  return JSON.stringify(message);
+  return toJson(message) ?? String(message);
+}
+
+function errorStack(message: unknown): string | undefined {
+  return message instanceof Error ? message.stack : undefined;
+}
+
+function stackAttribute(stack: string | undefined): LogAttributes {
+  return stack === undefined ? {} : { stack };
+}
+
+function isStack(value: string | undefined): boolean {
+  return value !== undefined && NEST_STACK_FORMAT.test(value);
 }
 
 function asString(value: unknown): string | undefined {
@@ -27,7 +48,10 @@ export class SentryLogger extends ConsoleLogger {
 
   error(message: unknown, ...optionalParams: unknown[]): void {
     super.error(message, ...optionalParams);
-    Sentry.logger.error(toText(message), this.errorAttributes(optionalParams));
+    Sentry.logger.error(
+      toText(message),
+      this.errorAttributes(message, optionalParams),
+    );
   }
 
   warn(message: unknown, ...optionalParams: unknown[]): void {
@@ -54,13 +78,20 @@ export class SentryLogger extends ConsoleLogger {
     return this.withContext({}, asString(optionalParams.at(-1)));
   }
 
-  private errorAttributes(optionalParams: unknown[]): LogAttributes {
-    if (optionalParams.length < MIN_PARAMS_WITH_STACK) {
-      return this.withContext({}, asString(optionalParams[0]));
+  private errorAttributes(
+    message: unknown,
+    optionalParams: unknown[],
+  ): LogAttributes {
+    const first = asString(optionalParams[0]);
+    const onlyParam = optionalParams.length < MIN_PARAMS_WITH_STACK;
+    if (onlyParam && !isStack(first)) {
+      return this.withContext(stackAttribute(errorStack(message)), first);
     }
-    const stack = asString(optionalParams[0]);
-    const base: LogAttributes = stack === undefined ? {} : { stack };
-    return this.withContext(base, asString(optionalParams.at(-1)));
+    const context = onlyParam ? undefined : asString(optionalParams.at(-1));
+    return this.withContext(
+      stackAttribute(first ?? errorStack(message)),
+      context,
+    );
   }
 
   private withContext(
