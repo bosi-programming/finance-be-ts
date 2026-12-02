@@ -12,5 +12,6 @@
     ]
   },
   "testTimeout": 120000,
-  "maxWorkers": 1
+  "maxWorkers": 1,
+  "setupFiles": ["<rootDir>/support/smtp-env.ts"]
 }
