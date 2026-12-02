@@ -1,19 +1,21 @@
-import { type Budget } from './allocation.types';
+import { type Budget, type BudgetType } from './allocation.types';
 import { roundToCents } from './money';
 
 export const MAX_PERCENTAGE = 100;
 const PERCENT_NOISE_DIGITS = 8;
 
-export function getFixedBudgetsTotal(budgets: Budget[]): number {
+function sumValuesOfType(budgets: Budget[], type: BudgetType): number {
   return budgets
-    .filter((budget) => budget.type === 'fixed')
+    .filter((budget) => budget.type === type)
     .reduce((sum, budget) => sum + budget.value, 0);
 }
 
+export function getFixedBudgetsTotal(budgets: Budget[]): number {
+  return sumValuesOfType(budgets, 'fixed');
+}
+
 export function percentageTotal(budgets: Budget[]): number {
-  const total = budgets
-    .filter((budget) => budget.type === 'percentage')
-    .reduce((sum, budget) => sum + budget.value, 0);
+  const total = sumValuesOfType(budgets, 'percentage');
   return Number(total.toFixed(PERCENT_NOISE_DIGITS));
 }
 
