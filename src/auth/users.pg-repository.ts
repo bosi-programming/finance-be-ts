@@ -53,4 +53,7 @@ export class PgUsersRepository extends UsersRepository {
       data: { confirmedAt: at },
     });
   }
+  async delete(userId: number): Promise<void> {
+    await this.prisma.user.deleteMany({ where: { id: userId } });
+  }
 }

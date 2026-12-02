@@ -16,3 +16,7 @@ export interface EmailToken {
   userId: number;
   expiresAt: Date;
 }
+
+export interface CurrentUser {
+  userId: number;
+}
