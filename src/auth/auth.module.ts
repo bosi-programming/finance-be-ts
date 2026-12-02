@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, Reflector } from '@nestjs/core';
 import { AuthGuard } from '../common/auth.guard';
 import { SessionVerifier } from '../common/session-verifier';
 import { EmailModule } from '../email/email.module';
@@ -16,6 +16,7 @@ import { PgUsersRepository } from './users.pg-repository';
   imports: [EmailModule],
   controllers: [AuthController],
   providers: [
+    Reflector,
     { provide: UsersRepository, useClass: PgUsersRepository },
     { provide: SessionsRepository, useClass: PgSessionsRepository },
     { provide: EmailTokensRepository, useClass: PgEmailTokensRepository },
