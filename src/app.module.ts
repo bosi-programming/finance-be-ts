@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AllocationsModule } from './allocations/allocations.module';
 import { AppStateModule } from './app-state/app-state.module';
 import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './common/env';
@@ -14,6 +15,7 @@ import { HealthModule } from './health/health.module';
     HealthModule,
     AuthModule,
     AppStateModule,
+    AllocationsModule,
     ErrorReportingModule,
   ],
 })
