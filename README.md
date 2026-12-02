@@ -49,7 +49,7 @@ The app sends errors and logs to Sentry when `SENTRY_DSN` is set. With it unset 
 
 - `src/instrument.ts` starts Sentry. `src/main.ts` imports it on its first line, before any Nest import.
 - `SentryLogger` in `src/common/` prints each Nest `Logger` call to the console, as before, and sends it to Sentry Logs at the same level (`verbose` goes as `trace`).
-- `AllExceptionsFilter` in `src/common/` catches every error a route throws and answers with Nest's default status and body. It first turns a `DomainError` into the `HttpException` of its kind: `bad-request` 400, `unauthorized` 401, `forbidden` 403, `conflict` 409. It sends errors that are not an `HttpException` to Sentry as issues, with their stack. It does not send any `HttpException`, 4xx or 5xx, as an issue; it logs it once instead, as `warn` below 500 and as `error` from 500.
+- `AllExceptionsFilter` in `src/common/` catches every error a route throws and answers with Nest's default status and body. It first turns a `DomainError` into the `HttpException` of its kind: `bad-request` 400, `unauthorized` 401, `forbidden` 403, `conflict` 409, `not-found` 404. It sends errors that are not an `HttpException` to Sentry as issues, with their stack. It does not send any `HttpException`, 4xx or 5xx, as an issue; it logs it once instead, as `warn` below 500 and as `error` from 500.
 - Nest logs other errors itself, once, under the `ExceptionsHandler` context.
 
 To try it from your machine, export the DSN in the shell and start the app:
@@ -132,8 +132,9 @@ curl localhost:3000/auth/me -H 'Authorization: Bearer <token>'
 | `users` | `id`, `email` (unique), `password_hash`, `confirmed_at` | `UsersRepository` |
 | `sessions` | `token_hash` (key), `user_id`, `expires_at` | `SessionsRepository` |
 | `email_tokens` | `token_hash` (key), `user_id`, `expires_at` | `EmailTokensRepository` |
+| `app_states` | `id`, `user_id` (unique), `state` (`jsonb`), `updated_at` | `AppStateRepository`, in `src/app-state/` (see App state) |
 
-Deleting a user deletes its sessions and email tokens. Times are `timestamptz`.
+Deleting a user deletes its sessions, email tokens and app state. Times are `timestamptz`.
 
 - `UsersRepository.create(email, passwordHash)` returns the new user, or `null` when the email is taken. `findByEmail(email)` matches the email exactly. `markConfirmed(userId, at)` sets `confirmed_at`, and does nothing for an unknown id. `delete(userId)` removes the user.
 - `SessionsRepository` and `EmailTokensRepository` share three methods: `create(tokenHash, userId, expiresAt)`, `findValid(tokenHash, now)` and `delete(tokenHash)`. `findValid` returns the row only while `expiresAt` is after `now`; at `now` it counts as expired. `delete` of an unknown hash does nothing.
@@ -141,6 +142,30 @@ Deleting a user deletes its sessions and email tokens. Times are `timestamptz`.
 - Nothing deletes expired sessions or email tokens yet. `findValid` ignores them.
 
 Unit specs for the service, controller and guard sit beside the code. `test/auth.e2e-spec.ts` runs the whole flow, with the email read back from Mailpit, and `test/auth-repositories.e2e-spec.ts` runs the repositories against Postgres (see Checks).
+
+## App state
+
+`src/app-state/` saves and loads the whole `AppState` of the logged-in person, as `../Finance/docs/data-schema.md` describes it, so the front can load it on another device. Each person has one row in `app_states`; a save replaces it whole, and the last write wins (AR-DAT-02).
+
+| Route | Login | Body | Answer |
+|---|---|---|---|
+| `GET /app-state` | yes | none | `200` `{ state, updatedAt }`. `404` when the person has saved nothing yet. |
+| `PUT /app-state` | yes | the `AppState` | `200` `{ state, updatedAt }`, as stored. `400` invalid state or two budgets with one `id`; `413` body over 100 kB. |
+
+`updatedAt` is an ISO 8601 string, the time of the last save. Without a token both routes answer `401`.
+
+- `PUT` takes `version` `v0`, a `salary` of at least 0 (not `null`) and a `budgets` array, which may be empty. Each budget needs a non-empty `id`, `name` and `category`, a `type` of `fixed` or `percentage`, and a `value` of at least 0. Any other key, at the top or inside a budget, answers `400`.
+- Percentages that add up to more than 100% and fixed budgets above the salary save as sent; the calculation reports them, not the save.
+- `AppStateService` checks that budget ids are unique, stamps the save time and throws `AppStateNotFoundError` (`not-found`) or `DuplicateBudgetIdError` (`bad-request`). `AppStateModule` exports it for other modules.
+- `AppStateRepository.find(userId)` returns `{ state, updatedAt }` or `null`; `save(userId, state, updatedAt)` creates or replaces the row and returns what it stored. Both filter by `userId` (AR-DAT-01).
+- Express' default JSON limit of 100 kB stays; a larger body answers `413` and changes nothing.
+
+```sh
+curl -X PUT localhost:3000/app-state -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"version":"v0","salary":5000,"budgets":[]}'
+curl localhost:3000/app-state -H 'Authorization: Bearer <token>'
+```
+
+`src/app-state/app-state.service.spec.ts` tests the service with an in-memory repository. `test/app-state-repository.e2e-spec.ts` runs the repository against Postgres, and `test/app-state.e2e-spec.ts` runs both routes on the whole app (see Checks).
 
 ## Checks
 
