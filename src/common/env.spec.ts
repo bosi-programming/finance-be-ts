@@ -137,6 +137,10 @@ describe('validateEnv', () => {
     );
   });
 
+  it('throws on a whitespace-only PORT', () => {
+    expect(() => validateEnv({ ...base, PORT: ' ' })).toThrow('PORT');
+  });
+
   it('SMTP_PORT is parsed from a string', () => {
     expect(validateEnv(base).SMTP_PORT).toBe(465);
   });
@@ -183,6 +187,24 @@ describe('validateEnv', () => {
   it('throws on SMTP_SECURITY TLS in upper case', () => {
     expect(() => validateEnv({ ...base, SMTP_SECURITY: 'TLS' })).toThrow(
       'SMTP_SECURITY',
+    );
+  });
+
+  it('throws on a whitespace-only SMTP_SECURITY', () => {
+    expect(() => validateEnv({ ...base, SMTP_SECURITY: ' ' })).toThrow(
+      'SMTP_SECURITY',
+    );
+  });
+
+  it('throws on a non-string SMTP_USERNAME', () => {
+    expect(() => validateEnv({ ...base, SMTP_USERNAME: 123 })).toThrow(
+      'SMTP_USERNAME',
+    );
+  });
+
+  it('throws on a non-string SMTP_PASSWORD', () => {
+    expect(() => validateEnv({ ...base, SMTP_PASSWORD: 123 })).toThrow(
+      'SMTP_PASSWORD',
     );
   });
 

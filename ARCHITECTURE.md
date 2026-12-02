@@ -409,7 +409,7 @@ graph LR
 - **Why:** Each layer tests itself, and only repositories and e2e pay for starting a database.
 - **Applies to:** `src/**/*.spec.ts`, `test/**`
 - **Evidence:** no code yet.
-- **Exceptions:** None.
+- **Exceptions:** `test/email.e2e-spec.ts` starts `ConfigModule` and `EmailModule` against Mailpit, without `AppModule`, until BOS-235 imports `EmailModule` into `AppModule`.
 - **Enforced by:** review.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.

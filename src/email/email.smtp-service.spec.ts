@@ -1,4 +1,9 @@
-import { buildSmtpTransportOptions } from './email.smtp-service';
+import { ConfigService } from '@nestjs/config';
+import * as nodemailer from 'nodemailer';
+import {
+  buildSmtpTransportOptions,
+  SmtpEmailSender,
+} from './email.smtp-service';
 
 const server = { SMTP_HOST: 'smtp.example.com', SMTP_PORT: 465 };
 
@@ -60,4 +65,26 @@ describe('buildSmtpTransportOptions', () => {
 
     expect(options).not.toHaveProperty('auth');
   });
+});
+
+describe('SmtpEmailSender', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each(['tls', 'starttls'] as const)(
+    'builds the transport with the configured SMTP_SECURITY %s',
+    (security) => {
+      const createTransport = jest.spyOn(nodemailer, 'createTransport');
+      const env = { ...server, SMTP_SECURITY: security };
+
+      new SmtpEmailSender(
+        new ConfigService({ ...env, SMTP_FROM: 'Finance <f@example.com>' }),
+      );
+
+      expect(createTransport).toHaveBeenCalledWith(
+        buildSmtpTransportOptions(env),
+      );
+    },
+  );
 });
