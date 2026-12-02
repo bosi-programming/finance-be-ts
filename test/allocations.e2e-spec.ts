@@ -213,6 +213,18 @@ describe('allocation routes', () => {
     expect(res.status).toBe(400);
   });
 
+  it('rejects a single budget object with 400', async () => {
+    const res = await postAllocation({ ...validBody, budgets: rent });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('accepts a zero budget value', async () => {
+    const res = await postAllocation(withBudget({ value: 0 }));
+
+    expect(res.status).toBe(200);
+  });
+
   it('accepts empty budgets and a zero salary', async () => {
     const res = await postAllocation({ salary: 0, budgets: [] });
 
