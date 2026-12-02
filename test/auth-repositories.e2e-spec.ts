@@ -130,6 +130,18 @@ describe('auth repositories', () => {
       const found = await users.findByEmail(email);
       expect(found?.confirmedAt).toEqual(now);
     });
+
+    it('users: create rejects when the insert fails for a reason other than a taken email', async () => {
+      await expect(
+        users.create(uniqueEmail(), 'hash\u0000'),
+      ).rejects.toBeDefined();
+    });
+
+    it('users: markConfirmed of an unknown user id resolves', async () => {
+      await expect(
+        users.markConfirmed(2_147_483_647, now),
+      ).resolves.toBeUndefined();
+    });
   });
 
   describe('sessions', () => {

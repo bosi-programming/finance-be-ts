@@ -199,7 +199,7 @@ graph LR
 - **Why:** A logged-in user must never read or write another user's data.
 - **Applies to:** `src/**/*.repository.ts`, `src/**/*.pg-repository.ts`, `prisma/schema.prisma`, migrations.
 - **Evidence:** no code yet.
-- **Exceptions:** The users and sessions repositories, which look up by email or token during login, before a user exists.
+- **Exceptions:** The users, sessions and email tokens repositories in `src/auth/`, which look up by email or token hash during sign-up, confirm and login, before the caller is known.
 - **Enforced by:** review; an integration test where user B cannot read user A's rows.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
@@ -386,7 +386,7 @@ graph LR
 - **Why:** The Nest CLI names files this way, and the dependency-cruiser rules match on these suffixes.
 - **Applies to:** `src/<feature>/**`
 - **Evidence:** no code yet.
-- **Exceptions:** `src/budgets/allocation/`, which holds plain function files.
+- **Exceptions:** `src/budgets/allocation/`, which holds plain function files. A module with more than one table names each repository after its table: `<table>.repository.ts` and `<table>.pg-repository.ts`, as in `src/auth/`.
 - **Enforced by:** review.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
