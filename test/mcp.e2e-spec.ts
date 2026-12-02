@@ -201,6 +201,47 @@ describe('MCP server', () => {
     });
   });
 
+  it('update_budget changes the value that get_app_state then shows', async () => {
+    const token = await logInNewUser();
+    const created = await callTool(token, 'create_budget', rent);
+    const budget = JSON.parse(textOf(created)) as Budget;
+
+    const res = await callTool(token, 'update_budget', {
+      id: budget.id,
+      value: 1200,
+    });
+    const after = await callTool(token, 'get_app_state');
+
+    expect({
+      isError: isToolError(res),
+      budgets: (JSON.parse(textOf(after)) as StoredBody).state.budgets,
+    }).toEqual({
+      isError: false,
+      budgets: [{ ...budget, value: 1200 }],
+    });
+  });
+
+  it('update_budget with a negative value returns a tool error and keeps the state', async () => {
+    const token = await logInNewUser();
+    const created = await callTool(token, 'create_budget', rent);
+    const budget = JSON.parse(textOf(created)) as Budget;
+    const before = await callTool(token, 'get_app_state');
+
+    const res = await callTool(token, 'update_budget', {
+      id: budget.id,
+      value: -1,
+    });
+    const after = await callTool(token, 'get_app_state');
+
+    expect({
+      isError: isToolError(res),
+      state: JSON.parse(textOf(after)) as StoredBody,
+    }).toEqual({
+      isError: true,
+      state: JSON.parse(textOf(before)) as StoredBody,
+    });
+  });
+
   it('create_budget with a negative value returns a tool error and saves nothing', async () => {
     const token = await logInNewUser();
 
