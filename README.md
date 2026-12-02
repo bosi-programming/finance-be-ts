@@ -196,7 +196,7 @@ The app serves an MCP server at `POST /mcp`, in the same process and port as the
 
 The client sends the session token from `POST /auth/login` as `Authorization: Bearer <token>`, as the REST routes do. There is no OAuth. The global `AuthGuard` checks the token before any tool runs: no token, a bad one or an expired one answers `401`. The token lasts 30 days (see Accounts and login); log in again for a new one and update the client.
 
-To add it to a client, log in, then give the client the URL and the header. With Claude Code:
+To add it to a client, log in, copy `token` from the `{ token }` answer, then give the client the URL and the header. With Claude Code:
 
 ```sh
 curl -X POST localhost:3000/auth/login -H 'Content-Type: application/json' -d '{"email":"a@x.test","password":"password1"}'
