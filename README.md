@@ -50,6 +50,27 @@ export SENTRY_ENVIRONMENT=local
 pnpm start:dev
 ```
 
+## Allocation calculation
+
+`allocateBudgets(salary, budgets)` in `src/budgets/allocation/allocate-budgets.ts` splits a salary across fixed and percentage budgets. It is a copy of the front's `../Finance/src/domain/budgets/allocateBudgets.ts`, kept as pure functions that import nothing outside the folder (AR-PAT-05, AR-DEP-06). No route or MCP tool calls it yet.
+
+- Fixed budgets take their value. Percentage budgets share what is left of the salary, rounded to cents.
+- When the percentages sum to 100%, the rounding leftover goes to the largest percentage budget (the first one on a tie) and `remaining` is 0.
+- Percentages over 100% set `error`; fixed budgets over the salary set `warning`. The amounts come back in both cases.
+- The code keeps the front's order of float steps, so both sides give the same numbers to the last digit.
+
+Both calculations must pass the same cases (AR-TST-03). Each file in `test/fixtures/allocation/` holds `{ source, input, expected }`: `source` names the sample in `../Finance/samples/` or the example in `../Finance/docs/budget-domain-model.md` it comes from, and `expected` is what the front's `allocateBudgets` returns for `input`. `allocate-budgets.spec.ts` runs every file.
+
+`pnpm compare-fixtures` checks that each sample-sourced `input` still equals its sample in `../Finance`, and that each `app-state-*.json` sample has a case. It needs `../Finance` checked out beside this repo, so it runs in the pre-commit hook and not in CI. `pnpm install` sets up the hook through `simple-git-hooks`.
+
+To add a case or update one after the front changes:
+
+1. Write `input` from the sample or doc example and set `source`.
+2. Run the front's `allocateBudgets` on it from a scratch script (for example with `pnpm exec tsx` in `../Finance`) and paste the result into `expected`.
+3. Run `pnpm exec jest src/budgets/allocation/allocate-budgets.spec.ts` and `pnpm compare-fixtures`.
+
+`pnpm compare-fixtures` compares inputs only. A change to the front's rule shows up here only once you regenerate `expected`.
+
 ## Checks
 
 | Command | What it checks |
@@ -57,10 +78,10 @@ pnpm start:dev
 | `pnpm lint` | ESLint, with the `ARCHITECTURE.md` rules AR-PAT-10, AR-DEP-02, AR-ERR-02, AR-DEP-04 and AR-PAT-03 |
 | `pnpm typecheck` | TypeScript on `src/` and `test/`, no emit |
 | `pnpm depcruise` | dependency-cruiser, with AR-BND-01, AR-DEP-01, AR-DEP-03 to AR-DEP-07 and AR-API-01 |
-| `pnpm test` | Unit tests, `src/**/*.spec.ts` |
+| `pnpm test` | Unit tests, `src/**/*.spec.ts` and `scripts/**/*.spec.ts` |
 | `pnpm test:e2e` | E2E tests, `test/**/*.e2e-spec.ts`, on a Postgres container from `testcontainers` |
 
-`pnpm lint:fix` fixes what ESLint can. CI runs all five checks on every push to `main`.
+`pnpm lint:fix` fixes what ESLint can. CI runs all five checks on every push to `main`. The pre-commit hook runs `pnpm compare-fixtures` (see Allocation calculation).
 
 With Podman, point `testcontainers` at the Podman socket before `pnpm test:e2e`:
 

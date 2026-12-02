@@ -308,7 +308,7 @@ graph LR
 - **Rule:** `src/budgets/allocation/` must hold only pure functions: no classes marked `@Injectable()`, no I/O, no clock or random values; `budgets.service.ts` calls them.
 - **Why:** It matches the front's `allocateBudgets.ts` and runs against the JSON cases without Nest (AR-TST-03).
 - **Applies to:** `src/budgets/allocation/**`
-- **Evidence:** no code yet.
+- **Evidence:** `allocateBudgets` in `src/budgets/allocation/allocate-budgets.ts` and its helpers in `plan-checks.ts` and `money.ts` are plain functions with no class, I/O, clock or random value. `budgets.service.ts` does not exist yet.
 - **Exceptions:** None.
 - **Enforced by:** AR-DEP-06 for the imports; review for purity.
 - **Status:** Active
@@ -363,7 +363,7 @@ graph LR
 - **Rule:** Code in `src/` must stay within these ESLint limits, all as errors: `max-lines-per-function` 30, `max-params` 3 (constructors exempt, since they take DI), `complexity` 8, `max-depth` 3, `max-lines` 200 per file, and `@typescript-eslint/no-explicit-any`.
 - **Why:** Small functions and files with few inputs read as one idea and test alone.
 - **Applies to:** `src/**/*.ts`
-- **Evidence:** no code yet.
+- **Evidence:** `pnpm lint` passes on all of `src/`. `src/budgets/allocation/` splits the front's 40-line `allocateBudgets` into helpers to stay within the limits.
 - **Exceptions:** `*.spec.ts` and `test/**` for `max-lines-per-function` and `max-lines`.
 - **Enforced by:** ESLint, `eslint.config.mjs`. `max-params` is a `no-restricted-syntax` selector on functions with more than 3 parameters that skips constructors, since `@typescript-eslint/max-params` has no option to exempt them.
 - **Status:** Active
@@ -418,7 +418,7 @@ graph LR
 - **Rule:** The calculation in `src/budgets/allocation/` and the front's in `../Finance/src/domain/budgets/` must pass the same JSON cases, kept in `test/fixtures/allocation/` and compared with `../Finance/samples/` by a script that fails when they differ.
 - **Why:** The front must calculate without the back-end, so the rule exists twice; shared cases show when the two drift.
 - **Applies to:** `test/fixtures/allocation/**`, `../Finance/samples/**`
-- **Evidence:** no code yet. The front has 4 sample files in `../Finance/samples/` and examples in `../Finance/docs/budget-domain-model.md`.
+- **Evidence:** six cases in `test/fixtures/allocation/`: one for each `app-state-*.json` sample in `../Finance/samples/` and one for each example in `../Finance/docs/budget-domain-model.md`. `allocate-budgets.spec.ts` runs them all; `pnpm compare-fixtures` (`scripts/compare-fixtures.ts`) checks the sample-sourced inputs. `samples/legacy-cli-export.json` has no case, since legacy import is out of scope.
 - **Exceptions:** None.
 - **Enforced by:** `scripts/compare-fixtures` in the pre-commit hook, where both repos sit side by side; a Jest spec in `src/budgets/allocation/` that runs every fixture. The expected results come from running the front's `allocateBudgets` on each case.
 - **Status:** Active
