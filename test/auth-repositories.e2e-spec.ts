@@ -142,6 +142,27 @@ describe('auth repositories', () => {
         users.markConfirmed(2_147_483_647, now),
       ).resolves.toBeUndefined();
     });
+
+    it('users: delete removes the user and its email tokens and sessions', async () => {
+      const email = uniqueEmail();
+      const created = await users.create(email, 'hash');
+      const sessionHash = uniqueHash();
+      const emailTokenHash = uniqueHash();
+      await sessions.create(sessionHash, created!.id, oneHourAfter);
+      await emailTokens.create(emailTokenHash, created!.id, oneHourAfter);
+
+      await users.delete(created!.id);
+
+      expect([
+        await users.findByEmail(email),
+        await sessions.findValid(sessionHash, now),
+        await emailTokens.findValid(emailTokenHash, now),
+      ]).toEqual([null, null, null]);
+    });
+
+    it('users: delete of an unknown user id resolves', async () => {
+      await expect(users.delete(2_147_483_647)).resolves.toBeUndefined();
+    });
   });
 
   describe('sessions', () => {

@@ -1,11 +1,14 @@
 import { createServer } from 'node:net';
-import { ConfigModule } from '@nestjs/config';
-import { Test, TestingModule } from '@nestjs/testing';
-import { validateEnv } from '../src/common/env';
-import { EmailModule } from '../src/email/email.module';
-import { EmailSender } from '../src/email/email.service';
-import { SmtpEmailSender } from '../src/email/email.smtp-service';
-import { startMailpit, TestMailpit } from './support/mailpit';
+import type { TestingModule } from '@nestjs/testing';
+import type { EmailSender } from '../src/email/email.service';
+import {
+  clearMessages,
+  listMessages,
+  MailpitMessage,
+  readMessage,
+  startMailpit,
+  TestMailpit,
+} from './support/mailpit';
 
 const keys = [
   'DATABASE_URL',
@@ -17,26 +20,11 @@ const keys = [
   'SMTP_FROM',
 ] as const;
 
+type EmailEnv = Partial<Record<(typeof keys)[number], string>>;
+
 const from = 'Finance <finance@localhost>';
 
-interface MailpitAddress {
-  Name: string;
-  Address: string;
-}
-
-interface MailpitMessage {
-  From: MailpitAddress;
-  To: MailpitAddress[];
-  Subject: string;
-  Text: string;
-}
-
-interface MailpitList {
-  total: number;
-  messages: { ID: string }[];
-}
-
-function setEnv(env: Partial<Record<(typeof keys)[number], string>>): void {
+function setEnv(env: EmailEnv): void {
   for (const key of keys) {
     delete process.env[key];
   }
@@ -60,21 +48,16 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  return (await response.json()) as T;
-}
-
-async function clearMessages(mailpit: TestMailpit): Promise<void> {
-  await fetch(`${mailpit.apiUrl}/api/v1/messages`, { method: 'DELETE' });
-}
-
 async function onlyMessage(mailpit: TestMailpit): Promise<MailpitMessage> {
-  const list = await getJson<MailpitList>(`${mailpit.apiUrl}/api/v1/messages`);
+  const list = await listMessages(mailpit);
   expect(list.total).toBe(1);
-  return getJson<MailpitMessage>(
-    `${mailpit.apiUrl}/api/v1/message/${list.messages[0].ID}`,
-  );
+  return readMessage(mailpit, list.messages[0].ID);
+}
+
+interface CompiledApp {
+  moduleRef: TestingModule;
+  sender: EmailSender;
+  SmtpEmailSender: abstract new (...args: never[]) => unknown;
 }
 
 describe('EmailSender over SMTP', () => {
@@ -85,29 +68,30 @@ describe('EmailSender over SMTP', () => {
   let mailpit: TestMailpit;
   let authMailpit: TestMailpit;
 
-  async function compileEmailModule(
-    env: Partial<Record<(typeof keys)[number], string>>,
-  ): Promise<TestingModule> {
+  async function compileAppModule(env: EmailEnv): Promise<CompiledApp> {
     setEnv(env);
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({
-          isGlobal: true,
-          ignoreEnvFile: true,
-          validate: validateEnv,
-        }),
-        EmailModule,
-      ],
-    }).compile();
-    modules.push(moduleRef);
-    return moduleRef;
+    let compiled: CompiledApp | undefined;
+    await jest.isolateModulesAsync(async () => {
+      const { Test } = await import('@nestjs/testing');
+      const { AppModule } = await import('../src/app.module');
+      const emailService = await import('../src/email/email.service');
+      const { SmtpEmailSender } =
+        await import('../src/email/email.smtp-service');
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
+      modules.push(moduleRef);
+      compiled = {
+        moduleRef,
+        sender: moduleRef.get(emailService.EmailSender),
+        SmtpEmailSender,
+      };
+    });
+    return compiled!;
   }
 
-  async function senderFor(
-    env: Partial<Record<(typeof keys)[number], string>>,
-  ): Promise<EmailSender> {
-    const moduleRef = await compileEmailModule(env);
-    return moduleRef.get(EmailSender);
+  async function senderFor(env: EmailEnv): Promise<EmailSender> {
+    return (await compileAppModule(env)).sender;
   }
 
   beforeAll(async () => {
@@ -138,10 +122,12 @@ describe('EmailSender over SMTP', () => {
     );
   });
 
-  it('EmailModule binds EmailSender to SmtpEmailSender', async () => {
-    const moduleRef = await compileEmailModule(serverEnv(mailpit));
+  it('AppModule binds EmailSender to SmtpEmailSender', async () => {
+    const { sender, SmtpEmailSender } = await compileAppModule(
+      serverEnv(mailpit),
+    );
 
-    expect(moduleRef.get(EmailSender)).toBeInstanceOf(SmtpEmailSender);
+    expect(sender).toBeInstanceOf(SmtpEmailSender);
   });
 
   it('send delivers to, subject, text and from to Mailpit', async () => {

@@ -28,3 +28,40 @@ export async function startMailpit(
     },
   };
 }
+
+export interface MailpitAddress {
+  Name: string;
+  Address: string;
+}
+
+export interface MailpitMessage {
+  From: MailpitAddress;
+  To: MailpitAddress[];
+  Subject: string;
+  Text: string;
+}
+
+export interface MailpitList {
+  total: number;
+  messages: { ID: string }[];
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  return (await response.json()) as T;
+}
+
+export async function clearMessages(mailpit: TestMailpit): Promise<void> {
+  await fetch(`${mailpit.apiUrl}/api/v1/messages`, { method: 'DELETE' });
+}
+
+export function listMessages(mailpit: TestMailpit): Promise<MailpitList> {
+  return getJson<MailpitList>(`${mailpit.apiUrl}/api/v1/messages`);
+}
+
+export function readMessage(
+  mailpit: TestMailpit,
+  id: string,
+): Promise<MailpitMessage> {
+  return getJson<MailpitMessage>(`${mailpit.apiUrl}/api/v1/message/${id}`);
+}

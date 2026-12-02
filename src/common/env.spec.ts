@@ -7,6 +7,7 @@ const base = {
   SMTP_HOST: 'smtp.example.com',
   SMTP_PORT: '465',
   SMTP_FROM: 'Finance <finance@example.com>',
+  PUBLIC_URL: 'https://finance.example.com',
 };
 
 function without(key: keyof typeof base): Record<string, unknown> {
@@ -246,5 +247,26 @@ describe('validateEnv', () => {
       undefined,
       undefined,
     ]);
+  });
+
+  it('throws naming PUBLIC_URL when it is missing', () => {
+    expect(() => validateEnv(without('PUBLIC_URL'))).toThrow('PUBLIC_URL');
+  });
+
+  it.each(['', '   '])("throws naming PUBLIC_URL when it is '%s'", (value) => {
+    expect(() => validateEnv({ ...base, PUBLIC_URL: value })).toThrow(
+      'PUBLIC_URL',
+    );
+  });
+
+  it('returns PUBLIC_URL when set', () => {
+    expect(validateEnv(base).PUBLIC_URL).toBe('https://finance.example.com');
+  });
+
+  it('strips trailing slashes from PUBLIC_URL', () => {
+    expect(
+      validateEnv({ ...base, PUBLIC_URL: 'https://finance.example.com//' })
+        .PUBLIC_URL,
+    ).toBe('https://finance.example.com');
   });
 });

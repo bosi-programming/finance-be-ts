@@ -3,10 +3,12 @@ import {
   Controller,
   Get,
   INestApplication,
+  Param,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { DomainError, type DomainErrorKind } from './domain-error';
 import { ErrorReportingModule } from './error-reporting.module';
 
 type SentryCore = { captureException: (...args: unknown[]) => string };
@@ -48,6 +50,11 @@ class ThrowingController {
   @Get('unavailable')
   unavailable(): never {
     throw new ServiceUnavailableException('down');
+  }
+
+  @Get('domain/:kind')
+  domain(@Param('kind') kind: DomainErrorKind): never {
+    throw new DomainError(kind, `domain ${kind}`);
   }
 
   @Get('string')
@@ -169,5 +176,43 @@ describe('AllExceptionsFilter', () => {
     });
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.error.mock.calls[0][0]).toBe('oops');
+  });
+
+  it.each([
+    ['bad-request', 400, 'Bad Request'],
+    ['unauthorized', 401, 'Unauthorized'],
+    ['forbidden', 403, 'Forbidden'],
+    ['conflict', 409, 'Conflict'],
+  ])(
+    'DomainError of kind %s answers %i with { statusCode, message, error }',
+    async (kind, status, error) => {
+      const res = await request(app.getHttpServer()).get(
+        `/spec/domain/${kind}`,
+      );
+
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({
+        statusCode: status,
+        message: `domain ${kind}`,
+        error,
+      });
+    },
+  );
+
+  it('DomainError is logged once as warn', async () => {
+    await request(app.getHttpServer()).get('/spec/domain/conflict');
+
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'domain conflict',
+      'AllExceptionsFilter',
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('DomainError is not sent to Sentry', async () => {
+    await request(app.getHttpServer()).get('/spec/domain/conflict');
+
+    expect(captureSpy).not.toHaveBeenCalled();
   });
 });
