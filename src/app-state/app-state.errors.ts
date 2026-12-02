@@ -11,3 +11,9 @@ export class DuplicateBudgetIdError extends DomainError {
     super('bad-request', `Budget id ${id} is used more than once`);
   }
 }
+
+export class BudgetNotFoundError extends DomainError {
+  constructor(id: string) {
+    super('not-found', `Budget ${id} not found`);
+  }
+}

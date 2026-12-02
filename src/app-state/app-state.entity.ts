@@ -18,3 +18,13 @@ export interface StoredAppState {
   state: AppState;
   updatedAt: Date;
 }
+
+export type NewBudget = Omit<Budget, 'id'>;
+
+export type BudgetChanges = Partial<NewBudget>;
+
+export const EMPTY_APP_STATE: Readonly<AppState> = {
+  version: 'v0',
+  salary: 0,
+  budgets: [],
+};
