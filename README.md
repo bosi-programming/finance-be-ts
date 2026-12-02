@@ -62,7 +62,7 @@ pnpm start:dev
 
 ## Allocation calculation
 
-`allocateBudgets(salary, budgets)` in `src/budgets/allocation/allocate-budgets.ts` splits a salary across fixed and percentage budgets. It is a copy of the front's `../Finance/src/domain/budgets/allocateBudgets.ts`, kept as pure functions that import nothing outside the folder (AR-PAT-05, AR-DEP-06). No route or MCP tool calls it yet.
+`allocateBudgets(salary, budgets)` in `src/budgets/allocation/allocate-budgets.ts` splits a salary across fixed and percentage budgets. It is a copy of the front's `../Finance/src/domain/budgets/allocateBudgets.ts`, kept as pure functions that import nothing outside the folder (AR-PAT-05, AR-DEP-06). `POST /allocations` calls it (see Allocations); no MCP tool calls it yet.
 
 - Fixed budgets take their value. Percentage budgets share what is left of the salary, rounded to cents.
 - When the percentages sum to 100%, the rounding leftover goes to the largest percentage budget (the first one on a tie) and `remaining` is 0.
@@ -80,6 +80,28 @@ To add a case or update one after the front changes:
 3. Run `pnpm exec jest src/budgets/allocation/allocate-budgets.spec.ts` and `pnpm compare-fixtures`.
 
 `pnpm compare-fixtures` compares inputs only. A change to the front's rule shows up here only once you regenerate `expected`.
+
+## Allocations
+
+`src/allocations/` runs the allocation calculation for logged-in API clients, such as the MCP tools to come. It saves nothing. The front keeps its own calculation and does not call this route (AR-BND-02).
+
+| Route | Login | Body | Answer |
+|---|---|---|---|
+| `POST /allocations` | yes | `{ salary, budgets }` | `200` with what `allocateBudgets` returns: `{ salary, fixedTotal, percentageTotal, remainder, remaining, allocations, categoryTotals, error, warning }`. `400` invalid body; `401` no valid token; `413` body over 100 kB. |
+
+- The body takes the rules of `PUT /app-state` without `version`: `salary` a number at least 0, `budgets` an array, may be empty, of objects with non-empty `id`, `name` and `category` free of `\u0000`, `type` `fixed` or `percentage`, and `value` a number at least 0. Any other key, `version` included, answers `400`.
+- Percentages over 100% and fixed budgets above the salary answer `200`, with the message in `error` or `warning`, as the front shows them.
+- `AllocateDto` in `src/allocations/dto/` copies the rules of `BudgetDto` in `src/app-state/dto/`, since a module may not import another module's DTO (AR-API-01). Change both together.
+- `AllocationsService.allocate` returns `allocateBudgets(salary, budgets)` unchanged. `AllocationsModule` exports the service for the MCP tools.
+- A `category` named after an `Object` member, such as `__proto__` or `constructor`, gives a wrong `categoryTotals` entry.
+
+To try it on a local run, after logging in:
+
+```sh
+curl -X POST localhost:3000/allocations -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{"salary":5000,"budgets":[{"id":"1","name":"Rent","type":"fixed","value":1500,"category":"Home"},{"id":"2","name":"Savings","type":"percentage","value":20,"category":"Future"}]}'
+```
+
+`src/allocations/allocations.service.spec.ts` runs every case in `test/fixtures/allocation/` through the service, and `test/allocations.e2e-spec.ts` posts each one to the whole app and checks the body rules (see Checks).
 
 ## Email
 
