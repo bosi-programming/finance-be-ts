@@ -26,12 +26,17 @@
     "prisma:deploy": "prisma migrate deploy"
   },
   "dependencies": {
+    "@modelcontextprotocol/core": "^2.4.0",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
+    "@nestjs/microservices": "^11.2.12",
     "@nestjs/platform-express": "^11.0.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@rekog/mcp-nest": "2.2.0",
     "@sentry/nestjs": "^11.22.0",
     "argon2": "^0.45.2",
     "class-transformer": "^0.5.1",
@@ -39,7 +44,8 @@
     "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
