@@ -239,10 +239,8 @@ describe('auth routes', () => {
     const res = await signUp(`  ${email.toUpperCase()} `);
 
     const list = await listMessages(mailpit);
-    expect([res.status, list.messages[0]?.To[0]?.Address]).toEqual([
-      201,
-      email,
-    ]);
+    const message = await readMessage(mailpit, list.messages[0].ID);
+    expect([res.status, message.To[0].Address]).toEqual([201, email]);
   });
 
   it('me with an expired session answers 401', async () => {
