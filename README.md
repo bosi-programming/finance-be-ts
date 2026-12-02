@@ -33,6 +33,23 @@ curl http://localhost:3000/health
 
 `GET /health` answers `200` with `{ "status": "ok" }`.
 
+## Errors and logs
+
+The app sends errors and logs to Sentry when `SENTRY_DSN` is set. With it unset or blank, as in tests and CI, Sentry stays off and the app logs to the console only.
+
+- `src/instrument.ts` starts Sentry. `src/main.ts` imports it on its first line, before any Nest import.
+- `SentryLogger` in `src/common/` prints each Nest `Logger` call to the console, as before, and sends it to Sentry Logs at the same level (`verbose` goes as `trace`).
+- `AllExceptionsFilter` in `src/common/` catches every error a route throws and answers with Nest's default status and body. It sends errors that are not an `HttpException` to Sentry as issues, with their stack. It does not send any `HttpException`, 4xx or 5xx, as an issue; it logs it once instead, as `warn` below 500 and as `error` from 500.
+- Nest logs other errors itself, once, under the `ExceptionsHandler` context.
+
+To try it from your machine, export the DSN in the shell and start the app:
+
+```sh
+export SENTRY_DSN=<DSN from the finance-be-ts Sentry project>
+export SENTRY_ENVIRONMENT=local
+pnpm start:dev
+```
+
 ## Checks
 
 | Command | What it checks |

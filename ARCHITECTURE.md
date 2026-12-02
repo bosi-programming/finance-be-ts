@@ -231,7 +231,7 @@ graph LR
 - **Rule:** Only the exception filter and interceptors in `src/common/` and `src/main.ts` may import `Logger`; services, repositories and `src/budgets/allocation/` must not.
 - **Why:** Each error becomes one log line where it arrives, not one per layer.
 - **Applies to:** `src/**`
-- **Evidence:** no code yet.
+- **Evidence:** `AllExceptionsFilter` in `src/common/all-exceptions.filter.ts` logs each `HttpException` once; Nest's `BaseExceptionFilter` logs other errors once.
 - **Exceptions:** None.
 - **Enforced by:** ESLint `no-restricted-imports` with `importNames: ["Logger"]` for `@nestjs/common`, in an override for every file outside `src/common/` and `src/main.ts`, `eslint.config.mjs`.
 - **Status:** Active
@@ -239,10 +239,10 @@ graph LR
 
 ### AR-ERR-03 — Sentry gets errors and logs
 
-- **Rule:** Sentry must start only in `src/instrument.ts`, imported first in `src/main.ts`, with logs turned on so the Nest `Logger` output and the errors from the global filter both reach Sentry.
+- **Rule:** Sentry must start only in `src/instrument.ts`, imported first in `src/main.ts`, so the Nest `Logger` output and the errors from the global filter both reach Sentry.
 - **Why:** The app has no other place to keep logs.
 - **Applies to:** `src/instrument.ts`, `src/main.ts`, `src/common/**`
-- **Evidence:** no code yet.
+- **Evidence:** `src/instrument.ts`; `SentryLogger` in `src/common/sentry-logger.ts`, passed as `logger` in `src/main.ts`, sends Nest `Logger` calls to Sentry Logs; `AllExceptionsFilter` in `src/common/all-exceptions.filter.ts` sends errors through `@SentryExceptionCaptured()`. `@sentry/nestjs` 11 has no option to turn logs on: they flow once `init` runs.
 - **Exceptions:** None.
 - **Enforced by:** AR-DEP-07 for the imports; review for the start-up order. Read the `@sentry/nestjs` docs for the installed version before writing the config, since option names change between versions.
 - **Status:** Active
