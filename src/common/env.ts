@@ -26,6 +26,10 @@ const SMTP_SECURITY_VALUES: readonly SmtpSecurity[] = [
   'none',
 ];
 
+function isUnset(value: unknown): boolean {
+  return value === undefined || value === '';
+}
+
 function readRequiredString(key: string, value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new Error(`${key} must be a non-empty string`);
@@ -44,14 +48,14 @@ function parsePort(key: string, value: unknown): number {
 }
 
 function readPort(value: unknown): number {
-  if (value === undefined || value === '') {
+  if (isUnset(value)) {
     return DEFAULT_PORT;
   }
   return parsePort('PORT', value);
 }
 
 function readRequiredPort(key: string, value: unknown): number {
-  if (value === undefined || value === '') {
+  if (isUnset(value)) {
     throw new Error(`${key} is required`);
   }
   return parsePort(key, value);
@@ -77,7 +81,7 @@ function isSmtpSecurity(value: unknown): value is SmtpSecurity {
 }
 
 function readSmtpSecurity(value: unknown): SmtpSecurity {
-  if (value === undefined || value === '') {
+  if (isUnset(value)) {
     return DEFAULT_SMTP_SECURITY;
   }
   if (!isSmtpSecurity(value)) {
