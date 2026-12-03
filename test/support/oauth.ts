@@ -36,6 +36,7 @@ export async function newFlow(app: INestApplication): Promise<Flow> {
     .post('/oauth/register')
     .send({
       client_name: 'Test <client>',
+      application_type: 'native',
       redirect_uris: [callback],
       grant_types: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_method: 'none',
