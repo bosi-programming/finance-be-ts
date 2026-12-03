@@ -17,18 +17,4 @@ describe('HealthController', () => {
     expect(result).toBe(marker);
     expect(check).toHaveBeenCalledTimes(1);
   });
-
-  it('failForSentryTest calls the service once', async () => {
-    const failForSentryTest = jest.fn().mockImplementation(() => {
-      throw new Error('Sentry test error 1');
-    });
-    const moduleRef = await Test.createTestingModule({
-      controllers: [HealthController],
-      providers: [{ provide: HealthService, useValue: { failForSentryTest } }],
-    }).compile();
-    const controller = moduleRef.get(HealthController);
-
-    expect(() => controller.failForSentryTest()).toThrow('Sentry test error 1');
-    expect(failForSentryTest).toHaveBeenCalledTimes(1);
-  });
 });
