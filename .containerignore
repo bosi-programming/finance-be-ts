@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+dist
+coverage
+recipes
+test
+.env
+README.md
+ARCHITECTURE.md
+AGENTS.md
