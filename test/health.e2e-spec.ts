@@ -35,4 +35,12 @@ describe('GET /health', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok' });
   });
+
+  it('GET /health/sentry-test-error answers 500', async () => {
+    const response = await request(app.getHttpServer()).get(
+      '/health/sentry-test-error',
+    );
+
+    expect(response.status).toBe(500);
+  });
 });

@@ -6,4 +6,8 @@ export class HealthService {
   check(): HealthResponseDto {
     return { status: 'ok' };
   }
+
+  failForSentryTest(): never {
+    throw new Error(`Sentry test error ${Date.now()}`);
+  }
 }

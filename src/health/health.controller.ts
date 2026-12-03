@@ -12,4 +12,9 @@ export class HealthController {
   getHealth(): HealthResponseDto {
     return this.healthService.check();
   }
+
+  @Get('sentry-test-error')
+  failForSentryTest(): never {
+    return this.healthService.failForSentryTest();
+  }
 }
