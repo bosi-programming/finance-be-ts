@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { challengeHeader, accessToken } from './support/oauth';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { allocateBudgets } from '../src/budgets/allocation/allocate-budgets';
@@ -101,25 +102,6 @@ describe('MCP server', () => {
     return post(toolCall(name, args), token);
   }
 
-  async function logInNewUser(): Promise<string> {
-    const user = await prisma.user.create({
-      data: {
-        email: `${randomUUID()}@x.test`,
-        passwordHash: 'hash',
-        confirmedAt: new Date('2026-01-01T00:00:00.000Z'),
-      },
-    });
-    const token = randomUUID();
-    await prisma.session.create({
-      data: {
-        tokenHash: createHash('sha256').update(token).digest('hex'),
-        userId: user.id,
-        expiresAt: new Date('2099-01-01T00:00:00.000Z'),
-      },
-    });
-    return token;
-  }
-
   beforeAll(async () => {
     database = await startTestDatabase();
     process.env.DATABASE_URL = database.url;
@@ -146,7 +128,7 @@ describe('MCP server', () => {
   });
 
   it('create_budget then get_app_state shows the budget with the returned id', async () => {
-    const token = await logInNewUser();
+    const token = await accessToken(app, prisma);
     const created = await callTool(token, 'create_budget', rent);
     const budget = JSON.parse(textOf(created)) as Budget;
 
@@ -162,8 +144,8 @@ describe('MCP server', () => {
   });
 
   it('user B does not see the budget of user A', async () => {
-    const tokenA = await logInNewUser();
-    const tokenB = await logInNewUser();
+    const tokenA = await accessToken(app, prisma);
+    const tokenB = await accessToken(app, prisma);
     await callTool(tokenA, 'create_budget', rent);
 
     const before = await callTool(tokenB, 'get_app_state');
@@ -185,7 +167,7 @@ describe('MCP server', () => {
   });
 
   it('delete_budget with an unknown id returns a tool error and keeps the state', async () => {
-    const token = await logInNewUser();
+    const token = await accessToken(app, prisma);
     await callTool(token, 'create_budget', rent);
     const before = await callTool(token, 'get_app_state');
 
@@ -202,7 +184,7 @@ describe('MCP server', () => {
   });
 
   it('update_budget changes the value that get_app_state then shows', async () => {
-    const token = await logInNewUser();
+    const token = await accessToken(app, prisma);
     const created = await callTool(token, 'create_budget', rent);
     const budget = JSON.parse(textOf(created)) as Budget;
 
@@ -222,7 +204,7 @@ describe('MCP server', () => {
   });
 
   it('update_budget with a negative value returns a tool error and keeps the state', async () => {
-    const token = await logInNewUser();
+    const token = await accessToken(app, prisma);
     const created = await callTool(token, 'create_budget', rent);
     const budget = JSON.parse(textOf(created)) as Budget;
     const before = await callTool(token, 'get_app_state');
@@ -243,7 +225,7 @@ describe('MCP server', () => {
   });
 
   it('create_budget with a negative value returns a tool error and saves nothing', async () => {
-    const token = await logInNewUser();
+    const token = await accessToken(app, prisma);
 
     const res = await callTool(token, 'create_budget', { ...rent, value: -1 });
     const after = await callTool(token, 'get_app_state');
@@ -255,7 +237,7 @@ describe('MCP server', () => {
   });
 
   it('calculate_allocation returns the allocation of the stored state', async () => {
-    const token = await logInNewUser();
+    const token = await accessToken(app, prisma);
     await callTool(token, 'set_salary', { salary: 3000 });
     const created = await callTool(token, 'create_budget', rent);
     const budget = JSON.parse(textOf(created)) as Budget;
@@ -269,11 +251,13 @@ describe('MCP server', () => {
     const res = await post(toolCall('get_app_state', {}));
 
     expect(res.status).toBe(401);
+    expect(res.headers['www-authenticate']).toBe(challengeHeader);
   });
 
   it('tools/call with an unknown token answers 401', async () => {
     const res = await post(toolCall('get_app_state', {}), randomUUID());
 
     expect(res.status).toBe(401);
+    expect(res.headers['www-authenticate']).toBe(challengeHeader);
   });
 });

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { accessToken } from './support/oauth';
 import { createServer } from 'node:net';
 import { INestApplication } from '@nestjs/common';
 import type { PrismaService as PrismaServiceType } from '../src/database/prisma.service';
@@ -91,21 +91,7 @@ describe('bootstrap', () => {
   });
 
   it('serves the six MCP tools on POST /mcp', async () => {
-    const user = await prisma.user.create({
-      data: {
-        email: `${randomUUID()}@x.test`,
-        passwordHash: 'hash',
-        confirmedAt: new Date('2026-01-01T00:00:00.000Z'),
-      },
-    });
-    const token = randomUUID();
-    await prisma.session.create({
-      data: {
-        tokenHash: createHash('sha256').update(token).digest('hex'),
-        userId: user.id,
-        expiresAt: new Date('2099-01-01T00:00:00.000Z'),
-      },
-    });
+    const token = await accessToken(app, prisma);
 
     const response = await request(`http://127.0.0.1:${port}`)
       .post('/mcp')

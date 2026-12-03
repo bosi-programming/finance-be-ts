@@ -1,3 +1,4 @@
+import { AccessTokenVerifier } from './mcp-resource';
 import { Controller, Get, INestApplication, Req } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -46,6 +47,10 @@ describe('AuthGuard', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [GuardedController, PublicClassController],
       providers: [
+        {
+          provide: AccessTokenVerifier,
+          useValue: { verify: jest.fn(), challenge: jest.fn() },
+        },
         { provide: SessionVerifier, useClass: FakeSessionVerifier },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],

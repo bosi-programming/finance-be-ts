@@ -2,7 +2,7 @@
 type: architecture-rules
 target: .
 parent: none
-last-reviewed: 2026-12-01
+last-reviewed: 2026-12-03
 ---
 
 # Architecture rules — finance-be
@@ -30,6 +30,7 @@ One Nest app. Each feature is a module in `src/<feature>/`, such as `budgets`, `
 | `src/common/` | — | Guards, the `@Public()` decorator, exception filter, interceptors, `DomainError` | `@sentry/nestjs` |
 | `src/database/` | — | Prisma client provider and migrations | `@prisma/client`, `@prisma/adapter-pg` |
 | `src/mcp/` | — | The MCP server: the `StreamableHttpTransport` and `McpStrategy` in `mcp.server.ts`, and `McpHttpController`, which mounts `POST /mcp` | `@rekog/mcp-nest`, `src/common/` |
+| `src/oauth/` | MVC | OAuth discovery, public client registration, browser authorization and token exchange for `/mcp` | `src/auth/auth.service.ts`, `src/common/`; the Postgres repository uses `src/database/` |
 | `src/email/` | Model | `EmailSender`, the abstract class other modules inject to send email, in `email.service.ts`; its SMTP version in `email.smtp-service.ts` | `src/common/`, `nodemailer` |
 | `src/main.ts`, `src/app.module.ts`, `src/instrument.ts` | — | Bootstrap, root module, Sentry start | all |
 
@@ -77,7 +78,7 @@ graph LR
 | AR-PAT-06 | Every route and tool must require login, except those marked `@Public()` | review, integration test | Active |
 | AR-PAT-07 | Passwords must be stored only as `argon2` hashes; sessions as tokens in Postgres | review | Active |
 | AR-PAT-08 | The MCP server must run over streamable HTTP inside the same Nest app | review | Active |
-| AR-PAT-09 | The back-end must act as the OAuth 2.1 server for MCP clients | review, integration test | Retired |
+| AR-PAT-09 | The back-end must act as the OAuth 2.1 server for MCP clients | review, integration test | Active |
 | AR-PAT-10 | Functions and files must stay within the Clean Code limits | ESLint | Active |
 | AR-PAT-11 | Every request DTO must be validated by the global `ValidationPipe` | review | Active |
 | AR-PAT-12 | The MCP route must mount through `McpHttpControllerFor` so the global `AuthGuard` runs | e2e test, review | Active |
@@ -202,7 +203,7 @@ graph LR
 - **Why:** A logged-in user must never read or write another user's data.
 - **Applies to:** `src/**/*.repository.ts`, `src/**/*.pg-repository.ts`, `prisma/schema.prisma`, migrations.
 - **Evidence:** no code yet.
-- **Exceptions:** The users, sessions and email tokens repositories in `src/auth/`, which look up by email or token hash during sign-up, confirm and login, before the caller is known.
+- **Exceptions:** The users, sessions and email tokens repositories in `src/auth/`, which look up by email or token hash during sign-up, confirm and login, before the caller is known. OAuth client registrations are public and not user-owned. The OAuth repository looks up a client by ID, consumes a code by hash, or resolves a token hash with its resource and expiry before the user is known. Codes and tokens carry the issuing user’s ID; MCP tools still query only that user’s data.
 - **Enforced by:** review; an integration test where user B cannot read user A's rows.
 - **Status:** Active
 - **Decided:** 2026-12-01, by the owner.
@@ -322,7 +323,7 @@ graph LR
 - **Rule:** A global auth Guard in `src/common/` must require login for every route and MCP tool, and routes without login must carry the `@Public()` decorator.
 - **Why:** The API and the MCP must run only for a logged-in user, so nobody reads another person's private data.
 - **Applies to:** `src/**/*.controller.ts`, `src/**/*.tools.ts`, `src/common/**`
-- **Evidence:** `AuthGuard` in `src/common/auth.guard.ts`, registered as `APP_GUARD` in `AuthModule`; `/health`, sign-up, confirm and login carry `@Public()`. `test/auth.e2e-spec.ts` checks `401` with no token and with an expired one.
+- **Evidence:** `AuthGuard` in `src/common/auth.guard.ts`, registered as `APP_GUARD` in `AppModule`; `/health`, sign-up, confirm and login carry `@Public()`. `test/auth.e2e-spec.ts` checks `401` with no token and with an expired one.
 - **Exceptions:** Routes marked `@Public()`, such as `/health` and login.
 - **Enforced by:** review; an e2e test that calls every route and tool with no token and expects a refusal, except the `@Public()` ones.
 - **Status:** Active
@@ -352,14 +353,14 @@ graph LR
 
 ### AR-PAT-09 — OAuth 2.1 server for MCP
 
-- **Rule:** The back-end must act as the OAuth 2.1 authorization server for MCP clients, as the MCP spec sets for HTTP transports, on top of the login from AR-PAT-07.
-- **Why:** More users are planned, and their MCP clients must log in through the standard flow.
-- **Applies to:** `src/auth/**`, `src/**/*.tools.ts`
-- **Evidence:** no code yet.
+- **Rule:** The back-end is the authorization server for MCP clients. Only OAuth access tokens issued for the canonical `/mcp` resource can call tools; REST keeps its own session tokens.
+- **Why:** Clients discover and open browser login without copying credentials or a session token into their configuration.
+- **Applies to:** `src/oauth/`, `src/common/auth.guard.ts`, `src/mcp/mcp.controller.ts`, `src/auth/auth.service.ts`.
+- **Evidence:** `OAuthModule` serves resource and server metadata, dynamic registration, authorization code with PKCE S256 and the token endpoint. `@McpResource()` selects the access-token verifier. Codes and tokens are opaque and only their hashes are stored.
 - **Exceptions:** None.
-- **Enforced by:** review; an e2e test that calls an MCP tool with no token, an expired token and another user's token, and expects a refusal each time.
-- **Status:** Retired — login is by email and password only (AR-PAT-07); there is no OAuth. Decided 2026-12-01, by the owner.
-- **Decided:** 2026-12-01, by the owner.
+- **Enforced by:** `test/oauth.e2e-spec.ts` and `test/mcp.e2e-spec.ts` cover the exchange, audience and session checks, expiry, and isolation between users.
+- **Status:** Active
+- **Decided:** Reactivated 2026-12-03, by the owner (BOS-214).
 
 ### AR-PAT-10 — Clean Code limits
 

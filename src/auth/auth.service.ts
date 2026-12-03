@@ -77,18 +77,28 @@ export class AuthService implements SessionVerifier {
     await this.emailTokens.delete(tokenHash);
   }
 
-  async logIn(email: string, password: string): Promise<string> {
+  async checkCredentials(
+    email: string,
+    password: string,
+  ): Promise<number | 'invalid' | 'unconfirmed'> {
     const user = await this.users.findByEmail(normaliseEmail(email));
     if (user === null || !(await verify(user.passwordHash, password))) {
-      throw new InvalidCredentialsError();
+      return 'invalid';
     }
     if (user.confirmedAt === null) {
-      throw new EmailNotConfirmedError();
+      return 'unconfirmed';
     }
+    return user.id;
+  }
+
+  async logIn(email: string, password: string): Promise<string> {
+    const userId = await this.checkCredentials(email, password);
+    if (userId === 'invalid') throw new InvalidCredentialsError();
+    if (userId === 'unconfirmed') throw new EmailNotConfirmedError();
     const token = newToken();
     await this.sessions.create(
       hashToken(token),
-      user.id,
+      userId,
       expiresIn(SESSION_TTL_MS),
     );
     return token;

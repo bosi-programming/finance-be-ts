@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+import { MCP_RESOURCE, AccessTokenVerifier } from './mcp-resource';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -12,22 +14,12 @@ import { SessionVerifier } from './session-verifier';
 const BEARER_PREFIX = 'Bearer ';
 const UNAUTHORIZED = 'Unauthorized';
 
-function readBearerToken(header: string | undefined): string {
-  if (!header?.startsWith(BEARER_PREFIX)) {
-    throw new UnauthorizedException(UNAUTHORIZED);
-  }
-  const token = header.slice(BEARER_PREFIX.length);
-  if (token === '') {
-    throw new UnauthorizedException(UNAUTHORIZED);
-  }
-  return token;
-}
-
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly verifier: SessionVerifier,
+    private readonly accessTokens: AccessTokenVerifier,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -35,9 +27,19 @@ export class AuthGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token = readBearerToken(request.headers.authorization);
-    const userId = await this.verifier.verify(token);
+    const isMcp = this.reflector.get<boolean>(MCP_RESOURCE, context.getClass());
+    const header = request.headers.authorization;
+    const token = header?.startsWith(BEARER_PREFIX)
+      ? header.slice(BEARER_PREFIX.length)
+      : '';
+    const verifier = isMcp ? this.accessTokens : this.verifier;
+    const userId = token ? await verifier.verify(token) : null;
     if (userId === null) {
+      if (isMcp)
+        context
+          .switchToHttp()
+          .getResponse<Response>()
+          .setHeader('WWW-Authenticate', this.accessTokens.challenge());
       throw new UnauthorizedException(UNAUTHORIZED);
     }
     request.userId = userId;

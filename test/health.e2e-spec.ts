@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { configureApp } from '../src/common/configure-app';
 import { restoreDatabaseUrl } from './support/env';
@@ -14,6 +13,7 @@ describe('GET /health', () => {
     database = await startTestDatabase();
     process.env.DATABASE_URL = database.url;
     await jest.isolateModulesAsync(async () => {
+      const { Test } = await import('@nestjs/testing');
       const { AppModule } = await import('../src/app.module');
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],

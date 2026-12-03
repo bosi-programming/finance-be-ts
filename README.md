@@ -14,7 +14,7 @@ TypeScript and Nest.js back-end for the finance front-end at `../Finance`. Read 
 |---|---|---|---|
 | `DATABASE_URL` | yes | none | Postgres connection string. The app does not start without it, or when Postgres does not answer. |
 | `PORT` | no | `3000` | HTTP port, an integer from 1 to 65535. |
-| `PUBLIC_URL` | yes | none | Address people reach the app at, such as `http://localhost:3000`. Confirm links in emails start with it. Trailing slashes are dropped. |
+| `PUBLIC_URL` | yes | none | Address people reach the app at, such as `http://localhost:3000`. Confirm links and OAuth discovery use this canonical URL. Trailing slashes are dropped. |
 | `SENTRY_DSN` | no | none | Sentry DSN for errors and logs. Sentry stays off when it is unset or blank. |
 | `SENTRY_ENVIRONMENT` | no | Sentry's default | Environment name on each Sentry event, such as `production`. |
 | `SMTP_HOST` | yes | none | SMTP server host for outgoing email. |
@@ -147,7 +147,7 @@ curl -X POST localhost:3000/allocations -H 'Authorization: Bearer <token>' -H 'C
 
 ## Accounts and login
 
-`src/auth/` lets a person sign up with email and password, confirm the email, log in and log out. A global guard refuses every route that does not carry `@Public()` unless the call has a valid session token.
+`src/auth/` lets a person sign up with email and password, confirm the email, log in and log out. A global guard refuses every route that does not carry `@Public()` unless the call has a valid token (a session token on REST, an OAuth access token on MCP).
 
 | Route | Login | Body or query | Answer |
 |---|---|---|---|
@@ -164,7 +164,7 @@ Send the token as `Authorization: Bearer <token>`. Errors use Nest's body, `{ st
 - Login checks the password before the confirmation. Unknown email and wrong password give the same `401`; only a caller with the right password sees `403`.
 - A session lasts 30 days. Logout deletes it; an expired or deleted token answers `401`.
 - Tokens are 32 random bytes in base64url. The database keeps only their SHA-256 hex.
-- `AuthGuard` in `src/common/` checks the token through the abstract `SessionVerifier`, also in `src/common/`. `AuthModule` binds it to `AuthService` and registers the guard as `APP_GUARD`, so `src/common/` imports nothing from `src/auth/`. The guard puts the caller's id and token on the request; `@CurrentUserId()` and `@SessionToken()` read them in a controller.
+- `AuthGuard` in `src/common/` checks the token through the abstract `SessionVerifier`, also in `src/common/`. `AuthModule` binds it to `AuthService`; `AppModule` registers the guard as `APP_GUARD`, so `src/common/` imports nothing from `src/auth/`. The guard puts the caller's id and token on the request; `@CurrentUserId()` and `@SessionToken()` read them in a controller.
 - `AuthService` throws the errors in `auth.errors.ts`, which extend `DomainError`; `AllExceptionsFilter` maps them to status codes (see Errors and logs).
 - No route limits how often a caller can try to log in or sign up yet.
 
@@ -224,28 +224,15 @@ curl localhost:3000/app-state -H 'Authorization: Bearer <token>'
 
 The app serves an MCP server at `POST /mcp`, in the same process and port as the REST API (AR-PAT-08). An LLM client uses it to read and change the logged-in person's salary and budgets. It is stateless streamable HTTP from `@rekog/mcp-nest`: each request stands alone, answers with JSON, and `GET` and `DELETE /mcp` answer `405`.
 
-The client sends the session token from `POST /auth/login` as `Authorization: Bearer <token>`, as the REST routes do. There is no OAuth. The global `AuthGuard` checks the token before any tool runs: no token, a bad one or an expired one answers `401`. The token lasts 30 days (see Accounts and login); log in again for a new one and update the client.
-
-To add it to a client, log in, copy `token` from the `{ token }` answer, then give the client the URL and the header. With Claude Code:
+Add the server to Claude Code without a header:
 
 ```sh
-curl -X POST localhost:3000/auth/login -H 'Content-Type: application/json' -d '{"email":"a@x.test","password":"password1"}'
-claude mcp add --transport http finance http://localhost:3000/mcp --header 'Authorization: Bearer <token>'
+claude mcp add --transport http finance https://finance-api.felipebosi.com/mcp
 ```
 
-A client that reads a JSON config takes the same two values:
+In Claude Code, open `/mcp`, select `finance` and authenticate. In the browser, check the client name and callback host, then authorize it with your confirmed Finance email and password. Try `get_app_state`. For a local server, use `http://localhost:3000/mcp` and set `PUBLIC_URL=http://localhost:3000`.
 
-```json
-{
-  "mcpServers": {
-    "finance": {
-      "type": "http",
-      "url": "http://localhost:3000/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
-    }
-  }
-}
-```
+An OAuth-capable HTTP client needs only the URL. The `401` challenge points it to discovery metadata. It registers a public client, then exchanges a single-use authorization code (10 minutes, PKCE `S256`) for a bearer token bound to this `/mcp` resource. The token lasts 30 days; authenticate again when it expires. There is no refresh token. REST session tokens no longer work on `/mcp`, and MCP tokens cannot be used on REST. Remove any old `Authorization` header from your MCP client.
 
 | Tool | Input | Returns, as JSON text |
 |---|---|---|
@@ -261,12 +248,6 @@ A client that reads a JSON config takes the same two values:
 - Input follows the `PUT /app-state` rules: non-empty strings with no `\u0000`, numbers at least 0, `type` `fixed` or `percentage`, no other key. `create_budget` takes no `id`; the server makes one with `randomUUID()`.
 - A tool error comes back as a result with `isError: true` and the message as text, and saves nothing: `Invalid parameters: ...` for bad input, `App state not found`, or `Budget <id> not found` for an unknown `id`. Any other error answers `Internal server error` and the app logs it.
 - `src/mcp/mcp.server.ts` holds the transport and the `McpStrategy`; `startMcpServer(app)` connects it before `listen`. `McpHttpController` in `src/mcp/` mounts the route through `McpHttpControllerFor`, so the global `AuthGuard` runs on it (AR-PAT-12). The tools live beside the services they call: `AppStateTools` in `src/app-state/app-state.tools.ts` and `AllocationsTools` in `src/allocations/allocations.tools.ts`. `runTool` in `src/common/tool-result.ts` turns a `DomainError` into a tool error.
-
-To try it on a local run, after logging in:
-
-```sh
-curl -X POST localhost:3000/mcp -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_app_state","arguments":{}}}'
-```
 
 `test/mcp.e2e-spec.ts` calls the tools on the whole app with two users and checks the `401` cases (see Checks).
 

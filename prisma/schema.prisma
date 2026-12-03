@@ -11,6 +11,8 @@ model User {
   email        String       @unique
   passwordHash String       @map("password_hash")
   confirmedAt  DateTime?    @map("confirmed_at") @db.Timestamptz(6)
+  oauthCodes   OAuthCode[]
+  oauthTokens  OAuthToken[]
   sessions     Session[]
   emailTokens  EmailToken[]
   appState     AppState?
@@ -44,4 +46,40 @@ model AppState {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("app_states")
+}
+
+model OAuthClient {
+  id           String       @id
+  name         String
+  redirectUris String[]     @map("redirect_uris")
+  codes        OAuthCode[]
+  tokens       OAuthToken[]
+
+  @@map("oauth_clients")
+}
+
+model OAuthCode {
+  codeHash    String      @id @map("code_hash")
+  clientId    String      @map("client_id")
+  userId      Int         @map("user_id")
+  redirectUri String      @map("redirect_uri")
+  challenge   String
+  resource    String
+  expiresAt   DateTime    @map("expires_at") @db.Timestamptz(6)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client      OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("oauth_codes")
+}
+
+model OAuthToken {
+  tokenHash String      @id @map("token_hash")
+  clientId  String      @map("client_id")
+  userId    Int         @map("user_id")
+  resource  String
+  expiresAt DateTime    @map("expires_at") @db.Timestamptz(6)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client    OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("oauth_tokens")
 }

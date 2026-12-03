@@ -1,3 +1,6 @@
+import { APP_GUARD } from '@nestjs/core';
+import { OAuthModule } from './oauth/oauth.module';
+import { AuthGuard } from './common/auth.guard';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AllocationsModule } from './allocations/allocations.module';
@@ -18,7 +21,9 @@ import { McpModule } from './mcp/mcp.module';
     AppStateModule,
     AllocationsModule,
     McpModule,
+    OAuthModule,
     ErrorReportingModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AppModule {}
