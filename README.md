@@ -45,7 +45,7 @@ Mailpit catches every email the app sends on port 1025, with no login and no TLS
 
 ## Container image
 
-CI publishes `ghcr.io/bosi-programming/finance-be-ts` for `linux/amd64` and `linux/arm64` after `check` passes on a push to `main`. It tags each image `latest` and `sha-<short commit>`.
+CI publishes `ghcr.io/bosi-programming/finance-be-ts` for `linux/amd64` and `linux/arm64` after the `check` and `image` jobs pass on a push to `main`. It tags each image `latest` and `sha-<short commit>`.
 
 Build it and run it against Postgres and Mailpit on a Podman network:
 
@@ -65,7 +65,9 @@ podman logs finance-be-ts
 podman run --rm --network finance-net docker.io/curlimages/curl -si http://finance-be-ts:3000/health
 ```
 
-Add `--platform linux/amd64` to `podman build` to build the other arch.
+`podman build` builds for the host's platform. Add `--platform linux/amd64` or `--platform linux/arm64` to build for the other one.
+
+Podman reads `.containerignore`, which keeps `.git`, `.github`, `node_modules`, `dist`, `coverage`, `recipes`, `test`, `.env` and the repo docs out of the build context.
 
 The image runs `prisma migrate deploy` before it starts the app, so the logs list the migrations it applied. When a required variable is missing, Postgres does not answer, or a migration fails, the container exits non-zero and the app does not start. The app runs as the `node` user, on the port `PORT` sets (`3000` by default). Pass the optional variables from Environment with `-e` the same way.
 
