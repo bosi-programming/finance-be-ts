@@ -21,8 +21,14 @@ jobs:
       - run: pnpm test
       - run: pnpm test:e2e
 
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/check-image.sh
+
   publish:
-    needs: check
+    needs: [check, image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

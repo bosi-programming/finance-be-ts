@@ -69,6 +69,8 @@ Add `--platform linux/amd64` to `podman build` to build the other arch.
 
 The image runs `prisma migrate deploy` before it starts the app, so the logs list the migrations it applied. When a required variable is missing, Postgres does not answer, or a migration fails, the container exits non-zero and the app does not start. The app runs as the `node` user, on the port `PORT` sets (`3000` by default). Pass the optional variables from Environment with `-e` the same way.
 
+`scripts/check-image.sh` builds the image, runs it against Postgres and fails unless the app runs as a user other than root, `node_modules/.bin/prisma` exists, `/health` answers 200 and every migration applied. The CI `image` job runs it, and `publish` waits for that job. Run it locally with `CONTAINER_ENGINE=podman scripts/check-image.sh`.
+
 ## Errors and logs
 
 The app sends errors and logs to Sentry when `SENTRY_DSN` is set. With it unset or blank, as in tests and CI, Sentry stays off and the app logs to the console only.
