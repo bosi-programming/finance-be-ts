@@ -43,6 +43,32 @@ curl http://localhost:3000/health
 
 Mailpit catches every email the app sends on port 1025, with no login and no TLS, which `.env.example` sets up. Read the emails at http://localhost:8025.
 
+## Container image
+
+CI publishes `ghcr.io/bosi-programming/finance-be-ts` for `linux/amd64` and `linux/arm64` after `check` passes on a push to `main`. It tags each image `latest` and `sha-<short commit>`.
+
+Build it and run it against Postgres and Mailpit on a Podman network:
+
+```sh
+podman build -f Containerfile -t finance-be-ts:local .
+podman network create finance-net
+podman run -d --name finance-pg --network finance-net -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=finance postgres:17-alpine
+podman run -d --name finance-mail --network finance-net axllent/mailpit
+until podman exec finance-pg pg_isready -U postgres -d finance; do sleep 1; done
+podman run -d --name finance-be-ts --network finance-net -p 3000:3000 \
+  -e DATABASE_URL=postgresql://postgres:postgres@finance-pg:5432/finance \
+  -e PUBLIC_URL=http://localhost:3000 \
+  -e SMTP_HOST=finance-mail -e SMTP_PORT=1025 -e SMTP_SECURITY=none \
+  -e SMTP_FROM=finance@localhost \
+  finance-be-ts:local
+podman logs finance-be-ts
+podman run --rm --network finance-net docker.io/curlimages/curl -si http://finance-be-ts:3000/health
+```
+
+Add `--platform linux/amd64` to `podman build` to build the other arch.
+
+The image runs `prisma migrate deploy` before it starts the app, so the logs list the migrations it applied. When a required variable is missing, Postgres does not answer, or a migration fails, the container exits non-zero and the app does not start. The app runs as the `node` user, on the port `PORT` sets (`3000` by default). Pass the optional variables from Environment with `-e` the same way.
+
 ## Errors and logs
 
 The app sends errors and logs to Sentry when `SENTRY_DSN` is set. With it unset or blank, as in tests and CI, Sentry stays off and the app logs to the console only.
