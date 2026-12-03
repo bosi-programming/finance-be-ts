@@ -43,12 +43,12 @@ pass "node_modules/.bin/prisma present"
   "$postgres_image" >/dev/null
 
 for _ in $(seq 1 60); do
-  if "$engine" exec "$db" pg_isready -U postgres -d finance >/dev/null 2>&1; then
+  if "$engine" exec "$db" pg_isready -h 127.0.0.1 -U postgres -d finance >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
-"$engine" exec "$db" pg_isready -U postgres -d finance >/dev/null \
+"$engine" exec "$db" pg_isready -h 127.0.0.1 -U postgres -d finance >/dev/null \
   || fail "postgres did not become ready"
 
 "$engine" run -d --name "$app" --network "$net" \
