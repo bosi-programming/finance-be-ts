@@ -8,6 +8,7 @@ const base = {
   SMTP_PORT: '465',
   SMTP_FROM: 'Finance <finance@example.com>',
   PUBLIC_URL: 'https://finance.example.com',
+  CORS_ORIGIN: 'https://finance.example.com',
 };
 
 function without(key: keyof typeof base): Record<string, unknown> {
@@ -268,5 +269,32 @@ describe('validateEnv', () => {
       validateEnv({ ...base, PUBLIC_URL: 'https://finance.example.com//' })
         .PUBLIC_URL,
     ).toBe('https://finance.example.com');
+  });
+
+  it('returns CORS_ORIGIN when set', () => {
+    expect(validateEnv(base).CORS_ORIGIN).toBe('https://finance.example.com');
+  });
+
+  it('drops trailing slashes from CORS_ORIGIN', () => {
+    expect(
+      validateEnv({ ...base, CORS_ORIGIN: 'https://finance.example.com//' })
+        .CORS_ORIGIN,
+    ).toBe('https://finance.example.com');
+  });
+
+  it('throws when CORS_ORIGIN is missing', () => {
+    expect(() => validateEnv(without('CORS_ORIGIN'))).toThrow('CORS_ORIGIN');
+  });
+
+  it('throws when CORS_ORIGIN is empty', () => {
+    expect(() => validateEnv({ ...base, CORS_ORIGIN: '' })).toThrow(
+      'CORS_ORIGIN',
+    );
+  });
+
+  it('throws when CORS_ORIGIN is only whitespace', () => {
+    expect(() => validateEnv({ ...base, CORS_ORIGIN: '   ' })).toThrow(
+      'CORS_ORIGIN',
+    );
   });
 });
