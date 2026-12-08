@@ -1,6 +1,5 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { configureApp } from '../src/common/configure-app';
 import { restoreDatabaseUrl } from './support/env';
 import { startTestDatabase, TestDatabase } from './support/postgres';
 
@@ -15,6 +14,7 @@ describe('GET /health', () => {
     await jest.isolateModulesAsync(async () => {
       const { Test } = await import('@nestjs/testing');
       const { AppModule } = await import('../src/app.module');
+      const { configureApp } = await import('../src/common/configure-app');
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();

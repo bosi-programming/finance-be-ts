@@ -1,5 +1,4 @@
 import { INestApplication } from '@nestjs/common';
-import { configureApp } from '../src/common/configure-app';
 import { restoreDatabaseUrl } from './support/env';
 
 describe('AppModule boot', () => {
@@ -31,6 +30,7 @@ describe('AppModule boot', () => {
     const boot = jest.isolateModulesAsync(async () => {
       const { Test } = await import('@nestjs/testing');
       const { AppModule } = await import('../src/app.module');
+      const { configureApp } = await import('../src/common/configure-app');
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
