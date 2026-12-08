@@ -15,6 +15,7 @@ TypeScript and Nest.js back-end for the finance front-end at `../Finance`. Read 
 | `DATABASE_URL` | yes | none | Postgres connection string. The app does not start without it, or when Postgres does not answer. |
 | `PORT` | no | `3000` | HTTP port, an integer from 1 to 65535. |
 | `PUBLIC_URL` | yes | none | Address people reach the app at, such as `http://localhost:3000`. Confirm links and OAuth discovery use this canonical URL. Trailing slashes are dropped. |
+| `CORS_ORIGIN` | yes | none | The one origin browsers may call the API from, such as `http://localhost:5173`. Other origins get no CORS headers. Trailing slashes are dropped. |
 | `SENTRY_DSN` | no | none | Sentry DSN for errors and logs. Sentry stays off when it is unset or blank. |
 | `SENTRY_ENVIRONMENT` | no | Sentry's default | Environment name on each Sentry event, such as `production`. |
 | `SMTP_HOST` | yes | none | SMTP server host for outgoing email. |
@@ -58,6 +59,7 @@ until podman exec finance-pg pg_isready -U postgres -d finance; do sleep 1; done
 podman run -d --name finance-be-ts --network finance-net -p 3000:3000 \
   -e DATABASE_URL=postgresql://postgres:postgres@finance-pg:5432/finance \
   -e PUBLIC_URL=http://localhost:3000 \
+  -e CORS_ORIGIN=http://localhost:5173 \
   -e SMTP_HOST=finance-mail -e SMTP_PORT=1025 -e SMTP_SECURITY=none \
   -e SMTP_FROM=finance@localhost \
   finance-be-ts:local

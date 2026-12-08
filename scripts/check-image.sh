@@ -54,6 +54,7 @@ done
 "$engine" run -d --name "$app" --network "$net" \
   -e DATABASE_URL="postgresql://postgres:postgres@${db}:5432/finance" \
   -e PUBLIC_URL=http://localhost:3000 \
+  -e CORS_ORIGIN=http://localhost:5173 \
   -e SMTP_HOST=localhost -e SMTP_PORT=1025 -e SMTP_SECURITY=none \
   -e SMTP_FROM=finance@localhost \
   "$tag" >/dev/null

@@ -13,6 +13,7 @@ export interface Env extends SmtpEnv {
   DATABASE_URL: string;
   PORT: number;
   PUBLIC_URL: string;
+  CORS_ORIGIN: string;
   SENTRY_DSN?: string;
   SENTRY_ENVIRONMENT?: string;
 }
@@ -124,6 +125,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
     DATABASE_URL: readRequiredString('DATABASE_URL', config.DATABASE_URL),
     PORT: readPort(config.PORT),
     PUBLIC_URL: readUrl('PUBLIC_URL', config.PUBLIC_URL),
+    CORS_ORIGIN: readUrl('CORS_ORIGIN', config.CORS_ORIGIN),
     SENTRY_DSN: readOptionalString('SENTRY_DSN', config.SENTRY_DSN),
     SENTRY_ENVIRONMENT: readOptionalString(
       'SENTRY_ENVIRONMENT',

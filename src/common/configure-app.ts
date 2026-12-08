@@ -4,6 +4,9 @@ import {
   type INestApplication,
   ValidationPipe,
 } from '@nestjs/common';
+import { type CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
+import { ConfigService } from '@nestjs/config';
+import { type Env } from './env';
 
 const TOO_DEEP_MESSAGE = 'Request body is nested too deeply';
 
@@ -31,7 +34,19 @@ export function createValidationPipe(): ValidationPipe {
   });
 }
 
+export function createCorsOptions(origin: string): CorsOptions {
+  return {
+    origin: [origin],
+    methods: ['GET', 'POST', 'PUT'],
+    allowedHeaders: ['authorization', 'content-type'],
+  };
+}
+
 export function configureApp<T extends INestApplication>(app: T): T {
   app.useGlobalPipes(createValidationPipe());
+  const origin = app
+    .get<ConfigService<Env, true>>(ConfigService)
+    .get('CORS_ORIGIN', { infer: true });
+  app.enableCors(createCorsOptions(origin));
   return app;
 }
