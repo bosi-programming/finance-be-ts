@@ -145,7 +145,7 @@ curl -X POST localhost:3000/allocations -H 'Authorization: Bearer <token>' -H 'C
 - With `SMTP_SECURITY=none` and a login, the password travels in clear text. Use `none` only with a local server such as Mailpit.
 - `EmailModule` needs a global `ConfigModule` from the module that imports it, as `AppModule` sets up.
 
-`test/email.e2e-spec.ts` sends through a Mailpit container from `testcontainers` and reads the email back through Mailpit's API. The e2e Jest config sets default `SMTP_*` values in `test/support/smtp-env.ts`, so the other e2e tests start `AppModule` without a `.env`.
+`test/email.e2e-spec.ts` sends through a Mailpit container from `testcontainers` and reads the email back through Mailpit's API. The e2e Jest config sets default `SMTP_*`, `PUBLIC_URL` and `CORS_ORIGIN` values in `test/support/smtp-env.ts`, so the other e2e tests start `AppModule` without a `.env`.
 
 ## Accounts and login
 
