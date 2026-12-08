@@ -85,11 +85,17 @@ describe('CORS', () => {
     const response = await preflight('/mcp', allowedOrigin);
 
     expect({
+      status: response.status,
       origin: response.headers['access-control-allow-origin'],
+      methods: response.headers['access-control-allow-methods'],
       headers: response.headers['access-control-allow-headers'],
+      credentials: response.headers['access-control-allow-credentials'],
     }).toEqual({
+      status: 204,
       origin: allowedOrigin,
+      methods: 'GET,POST,PUT',
       headers: 'authorization,content-type',
+      credentials: undefined,
     });
   });
 
