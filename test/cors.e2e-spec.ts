@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import { restoreDatabaseUrl } from './support/env';
 import { startTestDatabase, TestDatabase } from './support/postgres';
@@ -19,7 +20,7 @@ describe('CORS', () => {
   const originalUrl = process.env.DATABASE_URL;
   const originalCorsOrigin = process.env.CORS_ORIGIN;
   let database: TestDatabase;
-  let app: INestApplication;
+  let app: INestApplication<Server>;
 
   function preflight(path: string, origin: string): request.Test {
     return request(app.getHttpServer())
@@ -44,7 +45,11 @@ describe('CORS', () => {
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = configureApp(moduleRef.createNestApplication({ logger: false }));
+      app = configureApp(
+        moduleRef.createNestApplication<INestApplication<Server>>({
+          logger: false,
+        }),
+      );
       await app.init();
     });
   });

@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
+import type { LoginResponseDto } from '../src/auth/dto/login-response.dto';
 import type { PrismaService } from '../src/database/prisma.service';
 import { restoreDatabaseUrl } from './support/env';
 import { startTestDatabase, type TestDatabase } from './support/postgres';
@@ -11,11 +13,13 @@ import {
   resource,
   newFlow,
   newCredentials,
+  type OAuthErrorBody,
+  type TokenBody,
 } from './support/oauth';
 
 describe('OAuth for MCP', () => {
   const original = process.env.DATABASE_URL;
-  let db: TestDatabase, app: INestApplication, prisma: PrismaService;
+  let db: TestDatabase, app: INestApplication<Server>, prisma: PrismaService;
   let flow: Awaited<ReturnType<typeof newFlow>>,
     credentials: Awaited<ReturnType<typeof newCredentials>>;
   const http = () => request(app.getHttpServer());
@@ -31,7 +35,9 @@ describe('OAuth for MCP', () => {
       const mod = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = configureApp(mod.createNestApplication({ logger: false }));
+      app = configureApp(
+        mod.createNestApplication<INestApplication<Server>>({ logger: false }),
+      );
       await app.init();
       prisma = app.get(
         (await import('../src/database/prisma.service')).PrismaService,
@@ -91,7 +97,9 @@ describe('OAuth for MCP', () => {
       .post('/oauth/register')
       .send({ redirect_uris: [uri] })
       .expect(400)
-      .expect((res) => expect(res.body.error).toBe('invalid_redirect_uri'));
+      .expect((res) =>
+        expect((res.body as OAuthErrorBody).error).toBe('invalid_redirect_uri'),
+      );
   });
   it('shows who gets access and escapes untrusted text in the form', async () => {
     const res = await http()
@@ -160,11 +168,13 @@ describe('OAuth for MCP', () => {
     async (overrides, error) => {
       const code = await flow.issue(credentials);
       const res = await flow.exchange(code, overrides).expect(400);
-      expect(res.body.error).toBe(error);
+      expect((res.body as OAuthErrorBody).error).toBe(error);
       await flow
         .exchange(code)
         .expect(400)
-        .expect((r) => expect(r.body.error).toBe('invalid_grant'));
+        .expect((r) =>
+          expect((r.body as OAuthErrorBody).error).toBe('invalid_grant'),
+        );
     },
   );
   it('binds the code to the registered client that requested it', async () => {
@@ -173,7 +183,9 @@ describe('OAuth for MCP', () => {
     await flow
       .exchange(code, { client_id: other.params.client_id })
       .expect(400)
-      .expect((r) => expect(r.body.error).toBe('invalid_grant'));
+      .expect((r) =>
+        expect((r.body as OAuthErrorBody).error).toBe('invalid_grant'),
+      );
   });
   it('rejects an expired authorization code', async () => {
     const code = await flow.issue(credentials);
@@ -185,7 +197,9 @@ describe('OAuth for MCP', () => {
     await flow
       .exchange(code)
       .expect(400)
-      .expect((res) => expect(res.body.error).toBe('invalid_grant'));
+      .expect((res) =>
+        expect((res.body as OAuthErrorBody).error).toBe('invalid_grant'),
+      );
   });
   it('concurrent redemptions yield only one bearer token, without refresh', async () => {
     const code = await flow.issue(credentials);
@@ -205,11 +219,13 @@ describe('OAuth for MCP', () => {
   });
   it('keeps REST sessions and MCP access tokens separate; checks resource and expiry', async () => {
     const session = (
-      await http().post('/auth/login').send(credentials).expect(200)
-    ).body.token as string;
+      (await http().post('/auth/login').send(credentials).expect(200))
+        .body as LoginResponseDto
+    ).token;
     const token = (
-      await flow.exchange(await flow.issue(credentials)).expect(200)
-    ).body.access_token as string;
+      (await flow.exchange(await flow.issue(credentials)).expect(200))
+        .body as TokenBody
+    ).access_token;
     await http()
       .get('/auth/me')
       .set('Authorization', `Bearer ${token}`)

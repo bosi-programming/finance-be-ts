@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import { restoreDatabaseUrl } from './support/env';
 import { startTestDatabase, TestDatabase } from './support/postgres';
@@ -6,7 +7,7 @@ import { startTestDatabase, TestDatabase } from './support/postgres';
 describe('GET /health', () => {
   const originalUrl = process.env.DATABASE_URL;
   let database: TestDatabase;
-  let app: INestApplication;
+  let app: INestApplication<Server>;
 
   beforeAll(async () => {
     database = await startTestDatabase();
@@ -18,7 +19,9 @@ describe('GET /health', () => {
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = configureApp(moduleRef.createNestApplication());
+      app = configureApp(
+        moduleRef.createNestApplication<INestApplication<Server>>(),
+      );
       await app.init();
     });
   });

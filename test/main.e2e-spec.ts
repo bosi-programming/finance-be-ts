@@ -1,6 +1,7 @@
 import { accessToken } from './support/oauth';
 import { createServer } from 'node:net';
 import { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import type { PrismaService as PrismaServiceType } from '../src/database/prisma.service';
 import request from 'supertest';
 import { restoreDatabaseUrl } from './support/env';
@@ -22,7 +23,7 @@ describe('bootstrap', () => {
   const originalUrl = process.env.DATABASE_URL;
   const originalPort = process.env.PORT;
   let database: TestDatabase;
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let port: number;
   let configureApp: jest.SpyInstance;
   let enableShutdownHooks: jest.SpyInstance;
@@ -51,7 +52,7 @@ describe('bootstrap', () => {
         'enableShutdownHooks',
       );
       const { bootstrap } = await import('../src/main');
-      app = await bootstrap();
+      app = (await bootstrap()) as INestApplication<Server>;
       prisma = app.get(PrismaService);
       disconnect = jest.spyOn(prisma, '$disconnect');
     });

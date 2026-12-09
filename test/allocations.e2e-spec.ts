@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import type { PrismaService } from '../src/database/prisma.service';
 import { restoreDatabaseUrl } from './support/env';
@@ -57,7 +58,7 @@ function nestedBudgets(depth: number): unknown {
 describe('allocation routes', () => {
   const originalUrl = process.env.DATABASE_URL;
   let database: TestDatabase;
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let prisma: PrismaService;
   let token: string;
 
@@ -102,7 +103,11 @@ describe('allocation routes', () => {
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = configureApp(moduleRef.createNestApplication({ logger: false }));
+      app = configureApp(
+        moduleRef.createNestApplication<INestApplication<Server>>({
+          logger: false,
+        }),
+      );
       await app.init();
       prisma = app.get(prismaModule.PrismaService);
     });

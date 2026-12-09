@@ -6,6 +6,7 @@ import type { EmailTokensRepository } from '../src/auth/email-tokens.repository'
 import type { PrismaService } from '../src/database/prisma.service';
 import { restoreDatabaseUrl } from './support/env';
 import { startTestDatabase, TestDatabase } from './support/postgres';
+import { anyNumber } from './support/matchers';
 
 const now = new Date('2026-06-15T12:00:00.000Z');
 const oneSecondBefore = new Date('2026-06-15T11:59:59.000Z');
@@ -84,7 +85,7 @@ describe('auth repositories', () => {
       const user = await users.create(email, 'hash');
 
       expect(user).toEqual({
-        id: expect.any(Number),
+        id: anyNumber(),
         email,
         passwordHash: 'hash',
         confirmedAt: null,

@@ -1,6 +1,7 @@
 import { challengeHeader, accessToken } from './support/oauth';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import { allocateBudgets } from '../src/budgets/allocation/allocate-budgets';
 import type { PrismaService } from '../src/database/prisma.service';
@@ -59,7 +60,7 @@ function isToolError(res: request.Response): boolean {
 describe('MCP server', () => {
   const originalUrl = process.env.DATABASE_URL;
   let database: TestDatabase;
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let prisma: PrismaService;
 
   function post(body: object, token?: string) {
@@ -114,7 +115,11 @@ describe('MCP server', () => {
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = configureApp(moduleRef.createNestApplication({ logger: false }));
+      app = configureApp(
+        moduleRef.createNestApplication<INestApplication<Server>>({
+          logger: false,
+        }),
+      );
       await startMcpServer(app);
       await app.init();
       prisma = app.get(prismaModule.PrismaService);

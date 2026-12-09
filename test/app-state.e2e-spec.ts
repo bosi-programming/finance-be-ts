@@ -2,10 +2,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import type { PrismaService } from '../src/database/prisma.service';
 import { restoreDatabaseUrl } from './support/env';
 import { startTestDatabase, TestDatabase } from './support/postgres';
+import { anyString } from './support/matchers';
 
 interface Budget {
   id: string;
@@ -88,7 +90,7 @@ function isIsoString(value: string): boolean {
 describe('app state routes', () => {
   const originalUrl = process.env.DATABASE_URL;
   let database: TestDatabase;
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let prisma: PrismaService;
 
   function http() {
@@ -144,7 +146,11 @@ describe('app state routes', () => {
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = configureApp(moduleRef.createNestApplication({ logger: false }));
+      app = configureApp(
+        moduleRef.createNestApplication<INestApplication<Server>>({
+          logger: false,
+        }),
+      );
       await app.init();
       prisma = app.get(prismaModule.PrismaService);
     });
@@ -169,7 +175,7 @@ describe('app state routes', () => {
         iso: isIsoString(body.updatedAt),
       }).toEqual({
         status: 200,
-        body: { state: firstState, updatedAt: expect.any(String) },
+        body: { state: firstState, updatedAt: anyString() },
         iso: true,
       });
     });

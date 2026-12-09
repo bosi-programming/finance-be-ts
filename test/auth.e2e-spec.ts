@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import type { PrismaService } from '../src/database/prisma.service';
 import {
@@ -10,6 +11,7 @@ import {
   TestMailpit,
 } from './support/mailpit';
 import { startTestDatabase, TestDatabase } from './support/postgres';
+import { anyNumber, anyString } from './support/matchers';
 
 const keys = ['DATABASE_URL', 'SMTP_HOST', 'SMTP_PORT'] as const;
 const password = 'password1';
@@ -24,7 +26,7 @@ describe('auth routes', () => {
   );
   let database: TestDatabase;
   let mailpit: TestMailpit;
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let prisma: PrismaService;
 
   function http() {
@@ -74,7 +76,11 @@ describe('auth routes', () => {
       const moduleRef = await Test.createTestingModule({
         imports: [AppModule],
       }).compile();
-      app = configureApp(moduleRef.createNestApplication({ logger: false }));
+      app = configureApp(
+        moduleRef.createNestApplication<INestApplication<Server>>({
+          logger: false,
+        }),
+      );
       await app.init();
       prisma = app.get(prismaModule.PrismaService);
     });
@@ -144,8 +150,8 @@ describe('auth routes', () => {
         expect.stringContaining('text/html'),
         expect.stringContaining('Email confirmed'),
       ],
-      login: [200, { token: expect.any(String) }],
-      me: [200, { userId: expect.any(Number) }],
+      login: [200, { token: anyString() }],
+      me: [200, { userId: anyNumber() }],
       logout: 204,
       afterLogout: 401,
     });
