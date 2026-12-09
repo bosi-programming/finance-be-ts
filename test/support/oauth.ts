@@ -1,5 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import type { PrismaService } from '../../src/database/prisma.service';
+import type { ClientsService } from '../../src/oauth/clients.service';
+import type { TokensService } from '../../src/oauth/tokens.service';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import request from 'supertest';
@@ -22,6 +25,14 @@ export async function newCredentials(db: PrismaService, confirmed = true) {
   return { email, password };
 }
 
+export interface OAuthErrorBody {
+  error: string;
+  error_description: string;
+}
+
+export type ClientBody = Awaited<ReturnType<ClientsService['register']>>;
+export type TokenBody = Awaited<ReturnType<TokensService['exchange']>>;
+
 interface Flow {
   client: request.Response;
   params: Record<string, string> & { client_id: string; state: string };
@@ -30,7 +41,7 @@ interface Flow {
   issue(credentials: object): Promise<string>;
 }
 
-export async function newFlow(app: INestApplication): Promise<Flow> {
+export async function newFlow(app: INestApplication<Server>): Promise<Flow> {
   const http = request(app.getHttpServer());
   const client = await http
     .post('/oauth/register')
@@ -42,7 +53,7 @@ export async function newFlow(app: INestApplication): Promise<Flow> {
       token_endpoint_auth_method: 'none',
     })
     .expect(201);
-  const client_id = client.body.client_id as string;
+  const { client_id } = client.body as ClientBody;
   const verifier = randomBytes(32).toString('base64url');
   const params = {
     client_id,
@@ -85,11 +96,11 @@ export async function newFlow(app: INestApplication): Promise<Flow> {
 }
 
 export async function accessToken(
-  app: INestApplication,
+  app: INestApplication<Server>,
   db: PrismaService,
 ): Promise<string> {
   const flow = await newFlow(app);
   const code = await flow.issue(await newCredentials(db));
   const result = await flow.exchange(code).expect(200);
-  return result.body.access_token as string;
+  return (result.body as TokenBody).access_token;
 }
