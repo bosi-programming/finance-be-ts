@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import { DomainError, type DomainErrorKind } from './domain-error';
 import { ErrorReportingModule } from './error-reporting.module';
@@ -21,17 +22,17 @@ const sentryCore = jest.requireActual<SentryCore>(
 
 type LoggerSpies = Record<
   'log' | 'error' | 'warn' | 'debug' | 'verbose' | 'fatal',
-  jest.Mock
+  jest.Mock<void, unknown[]>
 >;
 
 function spyLogger(): LoggerSpies {
   return {
-    log: jest.fn(),
-    error: jest.fn(),
-    warn: jest.fn(),
-    debug: jest.fn(),
-    verbose: jest.fn(),
-    fatal: jest.fn(),
+    log: jest.fn<void, unknown[]>(),
+    error: jest.fn<void, unknown[]>(),
+    warn: jest.fn<void, unknown[]>(),
+    debug: jest.fn<void, unknown[]>(),
+    verbose: jest.fn<void, unknown[]>(),
+    fatal: jest.fn<void, unknown[]>(),
   };
 }
 
@@ -65,9 +66,9 @@ class ThrowingController {
 }
 
 describe('AllExceptionsFilter', () => {
-  let app: INestApplication;
+  let app: INestApplication<Server>;
   let logger: LoggerSpies;
-  let captureSpy: jest.SpyInstance;
+  let captureSpy: jest.SpyInstance<string, unknown[]>;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -75,7 +76,7 @@ describe('AllExceptionsFilter', () => {
       controllers: [ThrowingController],
     }).compile();
     logger = spyLogger();
-    app = moduleRef.createNestApplication({ logger });
+    app = moduleRef.createNestApplication<INestApplication<Server>>({ logger });
     await app.init();
     jest.clearAllMocks();
     captureSpy = jest

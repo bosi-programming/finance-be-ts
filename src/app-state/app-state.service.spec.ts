@@ -167,9 +167,10 @@ describe('AppStateService', () => {
       });
 
       const created = await service.createBudget(userId, food);
+      const anyUuid: unknown = expect.stringMatching(uuid);
 
       expect({ created, saves: repository.saves }).toEqual({
-        created: { ...food, id: expect.stringMatching(uuid) },
+        created: { ...food, id: anyUuid },
         saves: [
           [userId, { ...state, budgets: [...state.budgets, created] }, now],
         ],

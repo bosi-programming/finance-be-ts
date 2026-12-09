@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   INestApplication,
+  PipeTransform,
   ValidationPipe,
 } from '@nestjs/common';
 import { Type } from 'class-transformer';
@@ -54,7 +55,7 @@ describe('createValidationPipe', () => {
   it('accepts a body that matches the DTO', async () => {
     const pipe = createValidationPipe();
 
-    const result = await pipe.transform({ name: 'a' }, metadata);
+    const result = (await pipe.transform({ name: 'a' }, metadata)) as SpecDto;
 
     expect(result).toBeInstanceOf(SpecDto);
     expect(result.name).toBe('a');
@@ -76,7 +77,7 @@ function fakeApp(origin: string) {
     key === 'CORS_ORIGIN' ? origin : undefined,
   );
   const get = jest.fn(() => ({ get: configGet }));
-  const useGlobalPipes = jest.fn();
+  const useGlobalPipes = jest.fn<void, PipeTransform[]>();
   const enableCors = jest.fn();
   const app = {
     get,

@@ -2,6 +2,7 @@ import { AccessTokenVerifier } from './mcp-resource';
 import { Controller, Get, INestApplication, Req } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import { AuthGuard } from './auth.guard';
 import { Public } from './public.decorator';
@@ -41,7 +42,7 @@ class PublicClassController {
 }
 
 describe('AuthGuard', () => {
-  let app: INestApplication;
+  let app: INestApplication<Server>;
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -55,7 +56,9 @@ describe('AuthGuard', () => {
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
     }).compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication<INestApplication<Server>>({
+      logger: false,
+    });
     await app.init();
   });
 
