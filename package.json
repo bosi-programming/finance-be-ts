@@ -108,6 +108,9 @@
     "node": ">=24"
   },
   "pnpm": {
+    "overrides": {
+      "effect": "^3.22.1"
+    },
     "onlyBuiltDependencies": [
       "@nestjs/core",
       "@prisma/client",
